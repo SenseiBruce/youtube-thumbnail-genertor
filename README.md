@@ -114,10 +114,10 @@ make docker-up
 | `GET` | `/api/canvas` | Output canvas size (`width`/`height`, 1280×720) |
 | `GET` | `/api/output-format` | Generated image format (`format`, `mediaType`; PNG) |
 | `GET` | `/api/defaults` | Canvas size, PNG output, recommended title max chars |
-| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`) |
+| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`) |
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
-| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`) |
+| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`) |
 | `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 title-hook PNG variants (`file`, `title`, optional `count`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect check (`file`, 1280×720 / 16:9) |
@@ -126,6 +126,10 @@ make docker-up
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
+
+### Output format
+
+Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/generate` or `/ai-generate` to get a JPEG instead: it is encoded at high quality and stepped down only as far as needed to stay under YouTube's 2 MB thumbnail limit, which a busy 1280×720 PNG can exceed.
 
 ## CI
 

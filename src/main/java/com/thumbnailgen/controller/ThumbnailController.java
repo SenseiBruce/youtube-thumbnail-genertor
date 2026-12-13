@@ -6,6 +6,7 @@ import com.thumbnailgen.dto.TitleValidationResponse;
 import com.thumbnailgen.service.AIAssistantService;
 import com.thumbnailgen.service.ImageService;
 import com.thumbnailgen.service.PromptEnhancerService;
+import com.thumbnailgen.service.ThumbnailFormat;
 import com.thumbnailgen.service.TitleValidator;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -48,31 +49,31 @@ public class ThumbnailController {
     public ResponseEntity<byte[]> generate(
             @RequestParam("file") @NotNull MultipartFile file,
             @RequestParam("title") @NotBlank String title,
-            @RequestParam(value = "enhancePrompt", required = false, defaultValue = "false") boolean enhancePrompt
+            @RequestParam(value = "enhancePrompt", required = false, defaultValue = "false") boolean enhancePrompt,
+            @RequestParam(value = "format", required = false, defaultValue = "png") String format
     ) throws IOException {
         requireNonEmptyUpload(file);
+        ThumbnailFormat outputFormat = ThumbnailFormat.parse(format);
         if (enhancePrompt) {
             title = promptEnhancerService.enhance(title);
         }
 
-        byte[] result = imageService.generateThumbnail(file.getBytes(), title);
-        return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_PNG)
-                .body(result);
+        byte[] result = imageService.generateThumbnail(file.getBytes(), title, outputFormat);
+        return imageResponse(result, outputFormat);
     }
 
     @PostMapping(value = "/ai-generate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<byte[]> generateAIThumbnail(
             @RequestParam("file") @NotNull MultipartFile file,
-            @RequestParam("topic") @NotBlank String topic
+            @RequestParam("topic") @NotBlank String topic,
+            @RequestParam(value = "format", required = false, defaultValue = "png") String format
     ) throws IOException {
         requireNonEmptyUpload(file);
+        ThumbnailFormat outputFormat = ThumbnailFormat.parse(format);
         byte[] imageBytes = file.getBytes();
         AIAssistantService.ThumbnailStyle aiStyle = aiAssistantService.suggestThumbnailStyle(topic, imageBytes);
-        byte[] result = imageService.generateAIThumbnail(imageBytes, aiStyle);
-        return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_PNG)
-                .body(result);
+        byte[] result = imageService.generateAIThumbnail(imageBytes, aiStyle, outputFormat);
+        return imageResponse(result, outputFormat);
     }
 
     @PostMapping(value = "/validate-title")
@@ -136,6 +137,12 @@ public class ThumbnailController {
                 .contentType(MediaType.parseMediaType("application/zip"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"thumbnail-variants.zip\"")
                 .body(baos.toByteArray());
+    }
+
+    private static ResponseEntity<byte[]> imageResponse(byte[] body, ThumbnailFormat format) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(format.getMediaType()))
+                .body(body);
     }
 
     private static void requireNonEmptyUpload(MultipartFile file) {

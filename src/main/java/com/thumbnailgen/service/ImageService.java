@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
 @Service
@@ -20,17 +19,26 @@ public class ImageService {
     }
 
     public byte[] generateThumbnail(byte[] imageBytes, String title) throws IOException {
+        return generateThumbnail(imageBytes, title, ThumbnailFormat.PNG);
+    }
+
+    public byte[] generateThumbnail(byte[] imageBytes, String title, ThumbnailFormat format) throws IOException {
         BufferedImage src = readImage(imageBytes);
         BufferedImage enhanced = imageEnhancer.enhance(src);
         BufferedImage finalImage = textRenderer.drawSmartTitle(enhanced, title);
-        return toPng(finalImage);
+        return ThumbnailEncoder.encode(finalImage, format);
     }
 
     public byte[] generateAIThumbnail(byte[] imageBytes, AIAssistantService.ThumbnailStyle aiStyle) throws IOException {
+        return generateAIThumbnail(imageBytes, aiStyle, ThumbnailFormat.PNG);
+    }
+
+    public byte[] generateAIThumbnail(
+            byte[] imageBytes, AIAssistantService.ThumbnailStyle aiStyle, ThumbnailFormat format) throws IOException {
         BufferedImage src = readImage(imageBytes);
         BufferedImage enhanced = imageEnhancer.enhance(src);
         BufferedImage finalImage = textRenderer.drawAIStyledTitle(enhanced, aiStyle);
-        return toPng(finalImage);
+        return ThumbnailEncoder.encode(finalImage, format);
     }
 
     private static BufferedImage readImage(byte[] imageBytes) throws IOException {
@@ -39,11 +47,5 @@ public class ImageService {
             throw new IOException("Invalid image file");
         }
         return src;
-    }
-
-    private static byte[] toPng(BufferedImage image) throws IOException {
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        ImageIO.write(image, "png", baos);
-        return baos.toByteArray();
     }
 }
