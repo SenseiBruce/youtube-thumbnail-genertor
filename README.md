@@ -138,6 +138,10 @@ Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/gener
 
 `/generate` and `/generate-variants` draw a small call-to-action (`WATCH NOW` by default) in a second calm area of the image. Pass `cta` to change it, for example `cta=PART 2`, or send `cta=` (empty) to leave it off. Custom text is trimmed and can be up to 20 characters.
 
+### Long titles
+
+A title that would have to shrink to fit on one line is broken at spaces onto two or three balanced lines when that lets it be drawn larger. Short titles that fit at full size stay on one line.
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs **`lint`**, **`test`**, and **`dependency-audit`**:

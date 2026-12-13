@@ -199,17 +199,40 @@ public class ThumbnailTextRenderer {
         Font font = new Font(fontName, Font.BOLD, fontSize);
         g.setFont(font);
 
+        List<String> lines = List.of(text);
         font = ensureFitsInArea(g, text, font, area, 0.95);
+        if (isMainTitle && font.getSize() < fontSize) {
+            Font fullSize = new Font(fontName, Font.BOLD, fontSize);
+            FontMetrics fullMetrics = g.getFontMetrics(fullSize);
+            for (int count = 2; count <= TitleLayout.MAX_TITLE_LINES; count++) {
+                List<String> wrapped = TitleLayout.splitInto(text, count, fullMetrics::stringWidth);
+                if (wrapped.size() != count) {
+                    break;
+                }
+                Font wrappedFont = ensureLinesFitInArea(g, wrapped, fullSize, area, 0.95);
+                if (wrappedFont.getSize() > font.getSize()) {
+                    font = wrappedFont;
+                    lines = wrapped;
+                }
+            }
+        }
         g.setFont(font);
 
         FontMetrics fm = g.getFontMetrics();
-        Rectangle2D bounds = fm.getStringBounds(text, g);
-
-        int x = area.x + (area.width - (int) bounds.getWidth()) / 2;
-        int y = area.y + (area.height + fm.getAscent() - fm.getDescent()) / 2;
+        int lineHeight = fm.getHeight();
+        int firstBaseline = area.y
+                + (area.height - (lines.size() - 1) * lineHeight + fm.getAscent() - fm.getDescent()) / 2;
 
         ColorScheme colors = getYouTubeColors(img, area, isMainTitle);
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            Rectangle2D bounds = fm.getStringBounds(line, g);
+            int x = area.x + (area.width - (int) bounds.getWidth()) / 2;
+            drawStyledLine(g, line, x, firstBaseline + i * lineHeight, colors, isMainTitle);
+        }
+    }
 
+    private void drawStyledLine(Graphics2D g, String text, int x, int y, ColorScheme colors, boolean isMainTitle) {
         g.setColor(new Color(0, 0, 0, 180));
         int shadowOffset = isMainTitle ? TITLE_SHADOW_OFFSET : CTA_SHADOW_OFFSET;
         g.drawString(text, x + shadowOffset, y + shadowOffset);
@@ -227,6 +250,26 @@ public class ThumbnailTextRenderer {
         GradientPaint gp = new GradientPaint(0, y - 40, colors.primary, 0, y + 15, colors.secondary);
         g.setPaint(gp);
         g.drawString(text, x, y);
+    }
+
+    /**
+     * Shrinks {@code font} until every line fits the width and all lines together fit the height.
+     */
+    Font ensureLinesFitInArea(Graphics2D g, List<String> lines, Font font, Rectangle area, double utilization) {
+        while (!linesFit(g, lines, font, area, utilization) && font.getSize() > MIN_FONT_SIZE) {
+            font = new Font(font.getName(), font.getStyle(), Math.max(MIN_FONT_SIZE, font.getSize() - FONT_SHRINK_STEP));
+        }
+        return font;
+    }
+
+    private static boolean linesFit(Graphics2D g, List<String> lines, Font font, Rectangle area, double utilization) {
+        FontMetrics fm = g.getFontMetrics(font);
+        double widest = 0;
+        for (String line : lines) {
+            widest = Math.max(widest, fm.getStringBounds(line, g).getWidth());
+        }
+        return widest <= area.width * utilization
+                && (double) fm.getHeight() * lines.size() <= area.height * utilization;
     }
 
     Font ensureFitsInArea(Graphics2D g, String text, Font font, Rectangle area, double utilization) {
