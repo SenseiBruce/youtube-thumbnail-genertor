@@ -142,6 +142,8 @@ Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/gener
 
 A title that would have to shrink to fit on one line is broken at spaces onto two or three balanced lines when that lets it be drawn larger. Short titles that fit at full size stay on one line.
 
+If a title still doesn't fit at the smallest size, even on three lines, it is cut after the last whole word that fits and ends with `...`, so nothing runs off the image. A title cut this way keeps at most its first 30 words. The AI title on `/ai-generate` is shortened the same way when it is too wide.
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs **`lint`**, **`test`**, and **`dependency-audit`**:

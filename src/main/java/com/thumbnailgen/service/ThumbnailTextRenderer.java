@@ -145,7 +145,8 @@ public class ThumbnailTextRenderer {
         g.setFont(font);
 
         FontMetrics fm = g.getFontMetrics();
-        Rectangle2D bounds = fm.getStringBounds(aiStyle.title, g);
+        String title = TitleLayout.shortenToWidth(aiStyle.title, area.width, fm::stringWidth);
+        Rectangle2D bounds = fm.getStringBounds(title, g);
 
         int x = area.x + (area.width - (int) bounds.getWidth()) / 2;
         int y = area.y + (area.height + fm.getAscent() - fm.getDescent()) / 2;
@@ -154,21 +155,21 @@ public class ThumbnailTextRenderer {
         Color accent = parseColor(aiStyle.accentColor);
 
         g.setColor(new Color(0, 0, 0, 180));
-        g.drawString(aiStyle.title, x + 5, y + 5);
+        g.drawString(title, x + 5, y + 5);
 
         g.setStroke(new BasicStroke(6));
         g.setColor(getContrastColor(primary));
         for (int dx = -2; dx <= 2; dx++) {
             for (int dy = -2; dy <= 2; dy++) {
                 if (dx != 0 || dy != 0) {
-                    g.drawString(aiStyle.title, x + dx, y + dy);
+                    g.drawString(title, x + dx, y + dy);
                 }
             }
         }
 
         GradientPaint gp = new GradientPaint(0, y - 30, primary, 0, y + 10, accent);
         g.setPaint(gp);
-        g.drawString(aiStyle.title, x, y);
+        g.drawString(title, x, y);
     }
 
     Color parseColor(String colorStr) {
@@ -219,6 +220,11 @@ public class ThumbnailTextRenderer {
         g.setFont(font);
 
         FontMetrics fm = g.getFontMetrics();
+        int maxWidth = (int) (area.width * 0.95);
+        if (widestLine(g, lines, font) > maxWidth) {
+            int maxLines = isMainTitle ? TitleLayout.MAX_TITLE_LINES : 1;
+            lines = TitleLayout.fitWithEllipsis(text, maxLines, maxWidth, fm::stringWidth);
+        }
         int lineHeight = fm.getHeight();
         int firstBaseline = area.y
                 + (area.height - (lines.size() - 1) * lineHeight + fm.getAscent() - fm.getDescent()) / 2;
@@ -260,6 +266,15 @@ public class ThumbnailTextRenderer {
             font = new Font(font.getName(), font.getStyle(), Math.max(MIN_FONT_SIZE, font.getSize() - FONT_SHRINK_STEP));
         }
         return font;
+    }
+
+    private static int widestLine(Graphics2D g, List<String> lines, Font font) {
+        FontMetrics fm = g.getFontMetrics(font);
+        int widest = 0;
+        for (String line : lines) {
+            widest = Math.max(widest, fm.stringWidth(line));
+        }
+        return widest;
     }
 
     private static boolean linesFit(Graphics2D g, List<String> lines, Font font, Rectangle area, double utilization) {

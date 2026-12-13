@@ -35,6 +35,7 @@ All notable changes to this project are documented in this file.
 - README license and community doc links
 
 ### Changed
+- Titles too long to fit, even on three lines at the smallest size, are cut after the last whole word that fits and end with `...` instead of running off the image
 - Long titles now wrap onto up to three lines at a larger size instead of shrinking on one line; short titles that already fit are drawn exactly as before
 - Read-only config endpoints now live in three controllers (`CanvasConfigController`, `TextStyleConfigController`, `PromptConfigController`) instead of 32 one-endpoint classes; URLs and JSON are unchanged
 - README: removed duplicated API rows and CI paragraph
