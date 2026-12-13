@@ -324,14 +324,16 @@ public class ThumbnailTextRenderer {
     }
 
     /**
-     * Lower half of the calmest quarter that doesn't overlap {@code mainArea} much, or null if none.
+     * Lower half of the calmest quarter whose lower half stays clear of {@code mainArea},
+     * or null if none does. Edges may touch; the areas may not overlap.
      */
     Rectangle ctaAreaAwayFrom(Rectangle mainArea, List<Rectangle> calmestFirst) {
         for (Rectangle candidate : calmestFirst) {
-            if (!overlapsSignificantly(mainArea, candidate)) {
-                return new Rectangle(
-                        candidate.x, candidate.y + candidate.height / 2,
-                        candidate.width, candidate.height / 2);
+            Rectangle ctaArea = new Rectangle(
+                    candidate.x, candidate.y + candidate.height / 2,
+                    candidate.width, candidate.height / 2);
+            if (!mainArea.intersects(ctaArea)) {
+                return ctaArea;
             }
         }
         return null;
@@ -347,13 +349,6 @@ public class ThumbnailTextRenderer {
             this.secondary = secondary;
             this.outline = outline;
         }
-    }
-
-    private boolean overlapsSignificantly(Rectangle r1, Rectangle r2) {
-        Rectangle intersection = r1.intersection(r2);
-        double overlapArea = (double) intersection.width * intersection.height;
-        double minArea = Math.min((double) r1.width * r1.height, (double) r2.width * r2.height);
-        return overlapArea > minArea * 0.3;
     }
 
     private static class RegionScore {

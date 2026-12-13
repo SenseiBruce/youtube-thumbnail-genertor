@@ -111,6 +111,33 @@ class ThumbnailTextRendererTest {
     }
 
     @Test
+    void ctaAreaAwayFrom_centerTitleKeepsCtaClearOfIt() {
+        Rectangle zone = TextPlacement.safeZone(1280, 720);
+        Rectangle center = TextPlacement.getPlacementArea(zone, "center");
+        List<Rectangle> quarters = List.of(
+                new Rectangle(80, 60, 560, 300),
+                new Rectangle(640, 60, 560, 300),
+                new Rectangle(80, 360, 560, 300),
+                new Rectangle(640, 360, 560, 300));
+
+        Rectangle cta = renderer.ctaAreaAwayFrom(center, quarters);
+
+        assertEquals(new Rectangle(80, 510, 560, 150), cta);
+        assertFalse(center.intersects(cta));
+    }
+
+    @Test
+    void ctaAreaAwayFrom_autoPlacementUsesNextCalmQuarter() {
+        Rectangle calmest = new Rectangle(80, 60, 560, 300);
+        List<Rectangle> quarters = List.of(
+                calmest,
+                new Rectangle(640, 60, 560, 300),
+                new Rectangle(80, 360, 560, 300));
+
+        assertEquals(new Rectangle(640, 210, 560, 150), renderer.ctaAreaAwayFrom(calmest, quarters));
+    }
+
+    @Test
     void ctaAreaAwayFrom_returnsNullWhenEveryQuarterOverlaps() {
         Rectangle whole = new Rectangle(0, 0, 1280, 720);
         assertNull(renderer.ctaAreaAwayFrom(whole, List.of(new Rectangle(0, 0, 640, 360))));
