@@ -23,9 +23,17 @@ public class ImageService {
     }
 
     public byte[] generateThumbnail(byte[] imageBytes, String title, ThumbnailFormat format) throws IOException {
+        return generateThumbnail(imageBytes, title, format, ThumbnailTextRenderer.DEFAULT_CTA);
+    }
+
+    /**
+     * Generates a thumbnail with {@code cta} as the call-to-action, or with no CTA when it is null.
+     */
+    public byte[] generateThumbnail(byte[] imageBytes, String title, ThumbnailFormat format, String cta)
+            throws IOException {
         BufferedImage src = readImage(imageBytes);
         BufferedImage enhanced = imageEnhancer.enhance(src);
-        BufferedImage finalImage = textRenderer.drawSmartTitle(enhanced, title);
+        BufferedImage finalImage = textRenderer.drawSmartTitle(enhanced, title, cta);
         return ThumbnailEncoder.encode(finalImage, format);
     }
 
