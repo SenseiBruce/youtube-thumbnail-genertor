@@ -84,6 +84,18 @@ class ImageServiceTest {
     }
 
     @Test
+    void generateThumbnail_withoutCta_returnsYoutubeSizedPng() throws IOException {
+        byte[] inputPng = solidColorPng(640, 360, Color.DARK_GRAY);
+
+        byte[] output = imageService.generateThumbnail(inputPng, "TEST TITLE", ThumbnailFormat.PNG, null);
+
+        BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(output));
+        assertNotNull(decoded);
+        assertEquals(1280, decoded.getWidth());
+        assertEquals(720, decoded.getHeight());
+    }
+
+    @Test
     void generateThumbnail_rejectsInvalidBytes() {
         assertThrows(IOException.class, () -> imageService.generateThumbnail(new byte[]{1, 2, 3}, "x"));
     }

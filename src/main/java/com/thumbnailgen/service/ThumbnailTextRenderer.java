@@ -26,6 +26,8 @@ public class ThumbnailTextRenderer {
     /** Font used for CTA overlays under the main title. */
     public static final String CTA_FONT = "Arial";
     public static final String DEFAULT_CTA = "WATCH NOW";
+    /** Longest custom CTA accepted; longer text would shrink to the font floor. */
+    public static final int MAX_CTA_LENGTH = 20;
     public static final int OVERLAY_VARIANCE_THRESHOLD = 50;
     public static final int TITLE_STROKE_WIDTH = 8;
     public static final int CTA_STROKE_WIDTH = 5;
@@ -40,6 +42,13 @@ public class ThumbnailTextRenderer {
     public static final int FONT_SHRINK_STEP = 6;
 
     public BufferedImage drawSmartTitle(BufferedImage img, String title) {
+        return drawSmartTitle(img, title, defaultCta());
+    }
+
+    /**
+     * Draws the title and, when {@code cta} is not null, the CTA in a second calm region.
+     */
+    public BufferedImage drawSmartTitle(BufferedImage img, String title, String cta) {
         Canvas canvas = prepareCanvas(img);
         Rectangle safeZone = TextPlacement.safeZone(canvas.width, canvas.height);
         List<Rectangle> safeRegions = findSafeRegionsInZone(img, safeZone);
@@ -51,8 +60,8 @@ public class ThumbnailTextRenderer {
 
         drawYouTubeText(canvas.graphics, img, title, mainArea, true);
 
-        if (safeRegions.size() > 1) {
-            drawYouTubeText(canvas.graphics, img, defaultCta(), safeRegions.get(1), false);
+        if (cta != null && safeRegions.size() > 1) {
+            drawYouTubeText(canvas.graphics, img, cta, safeRegions.get(1), false);
         }
 
         return canvas.finish();
@@ -73,6 +82,24 @@ public class ThumbnailTextRenderer {
 
     String defaultCta() {
         return DEFAULT_CTA;
+    }
+
+    /**
+     * Turns a request's CTA value into the text to draw: missing means the default CTA,
+     * blank means no CTA (returns null), anything else is trimmed and length-checked.
+     */
+    public static String resolveCta(String requested) {
+        if (requested == null) {
+            return DEFAULT_CTA;
+        }
+        String trimmed = requested.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.length() > MAX_CTA_LENGTH) {
+            throw new IllegalArgumentException("cta must be at most " + MAX_CTA_LENGTH + " characters");
+        }
+        return trimmed;
     }
 
     boolean needsOverlay(BufferedImage img, Rectangle area) {

@@ -11,6 +11,8 @@ import java.awt.image.BufferedImage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThumbnailTextRendererTest {
@@ -25,6 +27,53 @@ class ThumbnailTextRendererTest {
     @Test
     void defaultCta_isWatchNow() {
         assertEquals("WATCH NOW", renderer.defaultCta());
+    }
+
+    @Test
+    void resolveCta_missingMeansDefault() {
+        assertEquals("WATCH NOW", ThumbnailTextRenderer.resolveCta(null));
+    }
+
+    @Test
+    void resolveCta_blankMeansNoCta() {
+        assertNull(ThumbnailTextRenderer.resolveCta(""));
+        assertNull(ThumbnailTextRenderer.resolveCta("   "));
+    }
+
+    @Test
+    void resolveCta_trimsCustomText() {
+        assertEquals("PART 2", ThumbnailTextRenderer.resolveCta("  PART 2 "));
+    }
+
+    @Test
+    void resolveCta_rejectsTextOverLimit() {
+        String limit = "x".repeat(ThumbnailTextRenderer.MAX_CTA_LENGTH);
+        assertEquals(limit, ThumbnailTextRenderer.resolveCta(limit));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> ThumbnailTextRenderer.resolveCta(limit + "x"));
+        assertEquals("cta must be at most 20 characters", ex.getMessage());
+    }
+
+    @Test
+    void drawSmartTitle_defaultOverloadDrawsDefaultCta() {
+        BufferedImage img = solid(1280, 720, Color.DARK_GRAY);
+
+        BufferedImage implicit = renderer.drawSmartTitle(img, "TITLE");
+        BufferedImage explicit = renderer.drawSmartTitle(img, "TITLE", ThumbnailTextRenderer.DEFAULT_CTA);
+
+        assertTrue(samePixels(implicit, explicit));
+    }
+
+    @Test
+    void drawSmartTitle_nullCtaLeavesCtaOut() {
+        BufferedImage img = solid(1280, 720, Color.DARK_GRAY);
+
+        BufferedImage withCta = renderer.drawSmartTitle(img, "TITLE", "WATCH NOW");
+        BufferedImage withoutCta = renderer.drawSmartTitle(img, "TITLE", null);
+        BufferedImage customCta = renderer.drawSmartTitle(img, "TITLE", "PART 2");
+
+        assertFalse(samePixels(withCta, withoutCta));
+        assertFalse(samePixels(withCta, customCta));
     }
 
     @Test
@@ -81,5 +130,19 @@ class ThumbnailTextRendererTest {
         g.fillRect(0, 0, w, h);
         g.dispose();
         return image;
+    }
+
+    private static boolean samePixels(BufferedImage a, BufferedImage b) {
+        if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) {
+            return false;
+        }
+        for (int y = 0; y < a.getHeight(); y++) {
+            for (int x = 0; x < a.getWidth(); x++) {
+                if (a.getRGB(x, y) != b.getRGB(x, y)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 }
