@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `POST /api/thumbnail/preview` shows a finished thumbnail at three small sizes with a video-length badge, on a dark or light page
 - `cta` on `POST /api/thumbnail/generate` and `/generate-variants` sets custom call-to-action text (up to 20 characters) or, when empty, leaves it off
 - `format=jpeg` on `POST /api/thumbnail/generate` and `/ai-generate` returns a JPEG kept under YouTube's 2 MB thumbnail limit (PNG stays the default)
 - `GET /api/title-font` returns the main title overlay font (`Impact`)
