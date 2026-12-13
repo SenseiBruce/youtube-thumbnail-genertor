@@ -35,6 +35,8 @@ All notable changes to this project are documented in this file.
 - README license and community doc links
 
 ### Changed
+- Read-only config endpoints now live in three controllers (`CanvasConfigController`, `TextStyleConfigController`, `PromptConfigController`) instead of 32 one-endpoint classes; URLs and JSON are unchanged
+- README: removed duplicated API rows and CI paragraph
 - PR CI uses Trivy (minutes) instead of OWASP NVD download (hours); drop duplicate `mvn test` before `verify`; cancel in-progress runs; run push CI on `main` only
 - `GET /api/overlay-threshold` returns the brightness-variance cutoff for title overlays
 - `GET /api/title-stroke` returns title and CTA outline stroke widths
