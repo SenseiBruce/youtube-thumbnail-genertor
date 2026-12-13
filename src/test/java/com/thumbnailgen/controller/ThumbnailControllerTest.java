@@ -3,6 +3,7 @@ package com.thumbnailgen.controller;
 import com.thumbnailgen.service.AIAssistantService;
 import com.thumbnailgen.service.ImageService;
 import com.thumbnailgen.service.PromptEnhancerService;
+import com.thumbnailgen.service.ThumbnailFormat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -45,7 +46,7 @@ class ThumbnailControllerTest {
     @Test
     void generate_returnsPng() throws Exception {
         byte[] pngBytes = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47};
-        when(imageService.generateThumbnail(any(byte[].class), eq("My Title")))
+        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailFormat.PNG)))
                 .thenReturn(pngBytes);
 
         MockMultipartFile file = new MockMultipartFile(
@@ -62,7 +63,7 @@ class ThumbnailControllerTest {
     @Test
     void generate_withEnhancePrompt_usesEnhancedTitle() throws Exception {
         when(promptEnhancerService.enhance("raw")).thenReturn("EPIC RAW");
-        when(imageService.generateThumbnail(any(byte[].class), eq("EPIC RAW")))
+        when(imageService.generateThumbnail(any(byte[].class), eq("EPIC RAW"), eq(ThumbnailFormat.PNG)))
                 .thenReturn(new byte[]{9});
 
         MockMultipartFile file = new MockMultipartFile(
@@ -74,6 +75,60 @@ class ThumbnailControllerTest {
                         .param("enhancePrompt", "true"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.IMAGE_PNG));
+    }
+
+    @Test
+    void generate_withJpegFormat_returnsJpeg() throws Exception {
+        byte[] jpegBytes = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
+        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailFormat.JPEG)))
+                .thenReturn(jpegBytes);
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(file)
+                        .param("title", "My Title")
+                        .param("format", "JPG"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                .andExpect(content().bytes(jpegBytes));
+    }
+
+    @Test
+    void generate_withUnknownFormat_returnsBadRequest() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(file)
+                        .param("title", "My Title")
+                        .param("format", "gif"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("validation_error"))
+                .andExpect(jsonPath("$.message").value("format must be png or jpeg"));
+    }
+
+    @Test
+    void aiGenerate_withJpegFormat_returnsJpeg() throws Exception {
+        byte[] jpegBytes = new byte[]{(byte) 0xFF, (byte) 0xD8};
+        AIAssistantService.ThumbnailStyle style = new AIAssistantService.ThumbnailStyle(
+                "AI TITLE", "#FFFFFF", "#FFFF00", "Impact", "top");
+        when(aiAssistantService.suggestThumbnailStyle(eq("cooking"), any(byte[].class)))
+                .thenReturn(style);
+        when(imageService.generateAIThumbnail(any(byte[].class), eq(style), eq(ThumbnailFormat.JPEG)))
+                .thenReturn(jpegBytes);
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{9, 9, 9});
+
+        mockMvc.perform(multipart("/api/thumbnail/ai-generate")
+                        .file(file)
+                        .param("topic", "cooking")
+                        .param("format", "jpeg"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                .andExpect(content().bytes(jpegBytes));
     }
 
     @Test
@@ -96,7 +151,7 @@ class ThumbnailControllerTest {
                 "AI TITLE", "#FFFFFF", "#FFFF00", "Impact", "top");
         when(aiAssistantService.suggestThumbnailStyle(eq("cooking"), any(byte[].class)))
                 .thenReturn(style);
-        when(imageService.generateAIThumbnail(any(byte[].class), eq(style)))
+        when(imageService.generateAIThumbnail(any(byte[].class), eq(style), eq(ThumbnailFormat.PNG)))
                 .thenReturn(pngBytes);
 
         MockMultipartFile file = new MockMultipartFile(

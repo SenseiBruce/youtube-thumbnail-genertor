@@ -57,6 +57,33 @@ class ImageServiceTest {
     }
 
     @Test
+    void generateThumbnail_asJpeg_returnsYoutubeSizedJpeg() throws IOException {
+        byte[] inputPng = solidColorPng(640, 360, Color.DARK_GRAY);
+
+        byte[] output = imageService.generateThumbnail(inputPng, "TEST TITLE", ThumbnailFormat.JPEG);
+
+        assertEquals((byte) 0xFF, output[0]);
+        assertEquals((byte) 0xD8, output[1]);
+        assertTrue(output.length <= ThumbnailEncoder.YOUTUBE_MAX_BYTES);
+        BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(output));
+        assertNotNull(decoded);
+        assertEquals(1280, decoded.getWidth());
+        assertEquals(720, decoded.getHeight());
+    }
+
+    @Test
+    void generateAIThumbnail_asJpeg_returnsJpeg() throws IOException {
+        byte[] inputPng = solidColorPng(320, 180, Color.BLUE);
+        AIAssistantService.ThumbnailStyle style = new AIAssistantService.ThumbnailStyle(
+                "EPIC CLIP", "#FFFFFF", "#FFFF00", "Impact", "bottom");
+
+        byte[] output = imageService.generateAIThumbnail(inputPng, style, ThumbnailFormat.JPEG);
+
+        assertEquals((byte) 0xFF, output[0]);
+        assertEquals((byte) 0xD8, output[1]);
+    }
+
+    @Test
     void generateThumbnail_rejectsInvalidBytes() {
         assertThrows(IOException.class, () -> imageService.generateThumbnail(new byte[]{1, 2, 3}, "x"));
     }

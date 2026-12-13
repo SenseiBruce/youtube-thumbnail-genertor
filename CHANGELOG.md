@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `format=jpeg` on `POST /api/thumbnail/generate` and `/ai-generate` returns a JPEG kept under YouTube's 2 MB thumbnail limit (PNG stays the default)
 - `GET /api/title-font` returns the main title overlay font (`Impact`)
 - `GET /api/cta-font` returns the CTA overlay font (`Arial`)
 - `GET /api/default-cta` returns the default overlay CTA (`WATCH NOW`)
