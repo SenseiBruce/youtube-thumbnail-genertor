@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `placement` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` puts the title at `top`, `bottom`, `left`, `right` or `center` instead of the automatic spot
 - `fit` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` chooses how a non-16:9 upload fills the frame: `crop` (default), `pad` (blurred background) or `stretch`
 - `cta` on `POST /api/thumbnail/generate` and `/generate-variants` sets custom call-to-action text (up to 20 characters) or, when empty, leaves it off
 - `format=jpeg` on `POST /api/thumbnail/generate` and `/ai-generate` returns a JPEG kept under YouTube's 2 MB thumbnail limit (PNG stays the default)
