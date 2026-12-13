@@ -15,12 +15,22 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -368,6 +378,65 @@ class ThumbnailControllerTest {
                 .andExpect(status().isOk());
 
         verify(imageService, times(2)).generateThumbnail(any(byte[].class), anyString(), eq(topTitles));
+    }
+
+    @Test
+    void generateVariants_withOwnTitles_usesThemInOrderWithoutHooks() throws Exception {
+        when(imageService.generateThumbnail(any(byte[].class), anyString(), eq(ThumbnailOptions.defaults())))
+                .thenReturn(new byte[]{(byte) 0x89, 0x50});
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        byte[] zip = mockMvc.perform(multipart("/api/thumbnail/generate-variants")
+                        .file(file)
+                        .param("titles", "I QUIT MY JOB\n\n  WHY I LEFT \nDAY ONE")
+                        .param("count", "9"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        verify(promptEnhancerService, never()).enhanceVariants(anyString(), anyInt());
+        verify(imageService).generateThumbnail(any(byte[].class), eq("I QUIT MY JOB"), eq(ThumbnailOptions.defaults()));
+        verify(imageService).generateThumbnail(any(byte[].class), eq("WHY I LEFT"), eq(ThumbnailOptions.defaults()));
+        verify(imageService).generateThumbnail(any(byte[].class), eq("DAY ONE"), eq(ThumbnailOptions.defaults()));
+
+        Map<String, String> entries = unzipText(zip);
+        assertEquals(List.of("variant-1.png", "variant-2.png", "variant-3.png", "titles.txt"),
+                List.copyOf(entries.keySet()));
+        assertEquals("I QUIT MY JOB\nWHY I LEFT\nDAY ONE", entries.get("titles.txt"));
+    }
+
+    @Test
+    void generateVariants_withoutTitleOrTitles_returnsBadRequest() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate-variants").file(file))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("title or titles is required"));
+    }
+
+    @Test
+    void generateVariants_withTooManyOwnTitles_returnsBadRequest() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate-variants")
+                        .file(file)
+                        .param("titles", "A\nB\nC\nD\nE\nF"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("titles must list 2 to 5 titles, one per line"));
+    }
+
+    private static Map<String, String> unzipText(byte[] zip) throws Exception {
+        Map<String, String> entries = new LinkedHashMap<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            ZipEntry entry;
+            while ((entry = in.getNextEntry()) != null) {
+                entries.put(entry.getName(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        }
+        return entries;
     }
 
     @Test

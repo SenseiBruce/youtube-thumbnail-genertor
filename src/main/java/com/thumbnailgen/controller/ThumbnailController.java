@@ -131,21 +131,30 @@ public class ThumbnailController {
     @PostMapping(value = "/generate-variants", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<byte[]> generateVariants(
             @RequestParam("file") @NotNull MultipartFile file,
-            @RequestParam("title") @NotBlank String title,
+            @RequestParam(value = "title", required = false) String title,
+            @RequestParam(value = "titles", required = false) String customTitles,
             @RequestParam(value = "count", required = false, defaultValue = "3") int count,
             @RequestParam(value = "cta", required = false) String cta,
             @RequestParam(value = "fit", required = false) String fit,
             @RequestParam(value = "placement", required = false) String placement
     ) throws IOException {
         requireNonEmptyUpload(file);
-        if (count < 2 || count > 5) {
-            throw new IllegalArgumentException("count must be between 2 and 5");
-        }
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
                 .withPlacement(TextPlacement.resolvePlacement(placement));
-        List<String> titles = promptEnhancerService.enhanceVariants(title, count);
+        List<String> titles;
+        if (customTitles != null && !customTitles.isBlank()) {
+            titles = PromptEnhancerService.parseCustomVariants(customTitles);
+        } else {
+            if (title == null || title.isBlank()) {
+                throw new IllegalArgumentException("title or titles is required");
+            }
+            if (count < 2 || count > 5) {
+                throw new IllegalArgumentException("count must be between 2 and 5");
+            }
+            titles = promptEnhancerService.enhanceVariants(title, count);
+        }
         byte[] imageBytes = file.getBytes();
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ZipOutputStream zos = new ZipOutputStream(baos)) {
