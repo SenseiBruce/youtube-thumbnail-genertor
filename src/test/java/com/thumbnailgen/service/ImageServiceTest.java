@@ -26,6 +26,32 @@ class ImageServiceTest {
     }
 
     @Test
+    void generateThumbnail_withPadFit_returnsYoutubeSizedImageFromPortraitUpload() throws IOException {
+        byte[] portrait = solidColorPng(360, 640, Color.ORANGE);
+
+        byte[] output = imageService.generateThumbnail(
+                portrait, "TEST TITLE", ThumbnailOptions.defaults().withFit(FitMode.PAD));
+
+        BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(output));
+        assertNotNull(decoded);
+        assertEquals(1280, decoded.getWidth());
+        assertEquals(720, decoded.getHeight());
+    }
+
+    @Test
+    void generateAIThumbnail_withJpegOptions_returnsJpeg() throws IOException {
+        byte[] inputPng = solidColorPng(320, 180, Color.BLUE);
+        AIAssistantService.ThumbnailStyle style = new AIAssistantService.ThumbnailStyle(
+                "EPIC CLIP", "#FFFFFF", "#FFFF00", "Impact", "bottom");
+
+        byte[] output = imageService.generateAIThumbnail(
+                inputPng, style, ThumbnailOptions.defaults().withFormat(ThumbnailFormat.JPEG).withFit(FitMode.STRETCH));
+
+        assertEquals((byte) 0xFF, output[0]);
+        assertEquals((byte) 0xD8, output[1]);
+    }
+
+    @Test
     void generateThumbnail_fromInMemoryImage_returnsDecodablePng() throws IOException {
         byte[] inputPng = solidColorPng(640, 360, Color.DARK_GRAY);
 

@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `fit` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` chooses how a non-16:9 upload fills the frame: `crop` (default), `pad` (blurred background) or `stretch`
 - `cta` on `POST /api/thumbnail/generate` and `/generate-variants` sets custom call-to-action text (up to 20 characters) or, when empty, leaves it off
 - `format=jpeg` on `POST /api/thumbnail/generate` and `/ai-generate` returns a JPEG kept under YouTube's 2 MB thumbnail limit (PNG stays the default)
 - `GET /api/title-font` returns the main title overlay font (`Impact`)
@@ -35,6 +36,7 @@ All notable changes to this project are documented in this file.
 - README license and community doc links
 
 ### Changed
+- Uploads that aren't 16:9 are now cropped to fill the frame instead of stretched; pass `fit=stretch` for the old behaviour
 - Read-only config endpoints now live in three controllers (`CanvasConfigController`, `TextStyleConfigController`, `PromptConfigController`) instead of 32 one-endpoint classes; URLs and JSON are unchanged
 - README: removed duplicated API rows and CI paragraph
 - PR CI uses Trivy (minutes) instead of OWASP NVD download (hours); drop duplicate `mvn test` before `verify`; cancel in-progress runs; run push CI on `main` only

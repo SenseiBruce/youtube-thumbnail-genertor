@@ -8,7 +8,7 @@ on uploaded images with optional ChatGPT styling and HuggingFace-based text plac
 ```
 Client ──► ThumbnailController (@Validated)
               ├── PromptEnhancerService   (local title hooks)
-              ├── ImageService + TextPlacement  (resize 1280x720, draw text)
+              ├── ImageService + TextPlacement  (fit to 1280x720, draw text)
               ├── AIAssistantService      (OpenAI chat completions)
               ├── HuggingFaceService      (object detection → placement)
               └── ThumbnailMetrics        (Micrometer fallback counter)
@@ -114,11 +114,11 @@ make docker-up
 | `GET` | `/api/canvas` | Output canvas size (`width`/`height`, 1280×720) |
 | `GET` | `/api/output-format` | Generated image format (`format`, `mediaType`; PNG) |
 | `GET` | `/api/defaults` | Canvas size, PNG output, recommended title max chars |
-| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`) |
+| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`) |
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
-| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`) |
-| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 title-hook PNG variants (`file`, `title`, optional `count`, optional `cta`) |
+| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`) |
+| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 title-hook PNG variants (`file`, `title`, optional `count`, optional `cta`, optional `fit`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect check (`file`, 1280×720 / 16:9) |
 | `GET` | `/actuator/health` | Health probe |
@@ -137,6 +137,16 @@ Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/gener
 ### Call-to-action text
 
 `/generate` and `/generate-variants` draw a small call-to-action (`WATCH NOW` by default) in a second calm area of the image. Pass `cta` to change it, for example `cta=PART 2`, or send `cta=` (empty) to leave it off. Custom text is trimmed and can be up to 20 characters.
+
+### Fitting your image
+
+YouTube thumbnails are 16:9. When your upload has a different shape, `fit` decides what happens:
+
+- `crop` (default): fills the frame and trims the overflow evenly from both sides, so faces keep their proportions
+- `pad`: shows the whole image, with a blurred, darkened copy of it filling the empty sides (good for portrait phone shots)
+- `stretch`: squashes the image to fit, which is how every upload was handled before `fit` existed
+
+`fit` works on `/generate`, `/ai-generate` and `/generate-variants`. A 16:9 upload looks the same in every mode.
 
 ## CI
 
