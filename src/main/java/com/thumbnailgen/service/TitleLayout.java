@@ -13,17 +13,23 @@ public final class TitleLayout {
     /** Most lines a main title is broken into. */
     public static final int MAX_TITLE_LINES = 3;
 
+    /**
+     * Most words a title can have and still be wrapped. Break points are searched
+     * exhaustively, so longer text is left on one line rather than tying up the request.
+     */
+    public static final int MAX_WRAP_WORDS = 30;
+
     private TitleLayout() {
     }
 
     /**
      * Breaks {@code text} at spaces into exactly {@code lineCount} lines whose widest line is as
      * narrow as possible, measuring with {@code width}. Returns one line holding the whole text
-     * when it has fewer words than {@code lineCount}.
+     * when it has fewer words than {@code lineCount} or more than {@link #MAX_WRAP_WORDS}.
      */
     public static List<String> splitInto(String text, int lineCount, ToIntFunction<String> width) {
         String[] words = text.trim().split("\\s+");
-        if (lineCount < 2 || words.length < lineCount) {
+        if (lineCount < 2 || words.length < lineCount || words.length > MAX_WRAP_WORDS) {
             return List.of(text);
         }
         Best best = new Best();

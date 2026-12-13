@@ -2,6 +2,7 @@ package com.thumbnailgen.service;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,6 +31,18 @@ class TitleLayoutTest {
     void splitInto_tooFewWordsStaysOneLine() {
         assertEquals(List.of("WOW"), TitleLayout.splitInto("WOW", 2, String::length));
         assertEquals(List.of("BIG NEWS"), TitleLayout.splitInto("BIG NEWS", 3, String::length));
+    }
+
+    @Test
+    void splitInto_wrapsUpToTheWordCap() {
+        String thirty = String.join(" ", Collections.nCopies(TitleLayout.MAX_WRAP_WORDS, "AB"));
+        assertEquals(3, TitleLayout.splitInto(thirty, 3, String::length).size());
+    }
+
+    @Test
+    void splitInto_leavesVeryLongTextOnOneLine() {
+        String longText = String.join(" ", Collections.nCopies(5000, "AB"));
+        assertEquals(List.of(longText), TitleLayout.splitInto(longText, 3, String::length));
     }
 
     @Test
