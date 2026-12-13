@@ -1,4 +1,3 @@
-
 The following files have been resolved:
    org.springframework.boot:spring-boot-starter-web:jar:3.5.3:compile -- module spring.boot.starter.web [auto]
    org.springframework.boot:spring-boot-starter:jar:3.5.3:compile -- module spring.boot.starter [auto]

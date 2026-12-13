@@ -76,13 +76,7 @@ public class ThumbnailTextRenderer {
     }
 
     boolean needsOverlay(BufferedImage img, Rectangle area) {
-        return brightnessVariance(img, area.x, area.y, area.width, area.height) > 50;
-        return "WATCH NOW";
-    }
-
-    boolean needsOverlay(BufferedImage img, Rectangle area) {
         return brightnessVariance(img, area.x, area.y, area.width, area.height) > OVERLAY_VARIANCE_THRESHOLD;
-        return brightnessVariance(img, area.x, area.y, area.width, area.height) > 50;
     }
 
     private static Canvas prepareCanvas(BufferedImage img) {
@@ -174,9 +168,7 @@ public class ThumbnailTextRenderer {
                 ? Math.max(120, Math.min(w / 6, h / 4))
                 : Math.max(60, Math.min(w / 12, h / 8));
 
-        String fontName = isMainTitle ? TITLE_FONT : "Arial";
-        String fontName = isMainTitle ? "Impact" : CTA_FONT;
-        String fontName = isMainTitle ? "Impact" : "Arial";
+        String fontName = isMainTitle ? TITLE_FONT : CTA_FONT;
         Font font = new Font(fontName, Font.BOLD, fontSize);
         g.setFont(font);
 
@@ -192,15 +184,10 @@ public class ThumbnailTextRenderer {
         ColorScheme colors = getYouTubeColors(img, area, isMainTitle);
 
         g.setColor(new Color(0, 0, 0, 180));
-        int shadowOffset = isMainTitle ? 6 : 4;
-        g.drawString(text, x + shadowOffset, y + shadowOffset);
-
-        g.setStroke(new BasicStroke(isMainTitle ? 8 : 5));
-        g.setStroke(new BasicStroke(isMainTitle ? TITLE_STROKE_WIDTH : CTA_STROKE_WIDTH));
         int shadowOffset = isMainTitle ? TITLE_SHADOW_OFFSET : CTA_SHADOW_OFFSET;
         g.drawString(text, x + shadowOffset, y + shadowOffset);
 
-        g.setStroke(new BasicStroke(isMainTitle ? 8 : 5));
+        g.setStroke(new BasicStroke(isMainTitle ? TITLE_STROKE_WIDTH : CTA_STROKE_WIDTH));
         g.setColor(colors.outline);
         for (int dx = -3; dx <= 3; dx++) {
             for (int dy = -3; dy <= 3; dy++) {
@@ -221,9 +208,7 @@ public class ThumbnailTextRenderer {
 
         while ((bounds.getWidth() > area.width * utilization || fm.getHeight() > area.height * utilization)
                 && font.getSize() > MIN_FONT_SIZE) {
-            int nextSize = Math.max(MIN_FONT_SIZE, font.getSize() - 6);
-                && font.getSize() > 30) {
-            int nextSize = Math.max(30, font.getSize() - FONT_SHRINK_STEP);
+            int nextSize = Math.max(MIN_FONT_SIZE, font.getSize() - FONT_SHRINK_STEP);
             font = new Font(font.getName(), font.getStyle(), nextSize);
             fm = g.getFontMetrics(font);
             bounds = fm.getStringBounds(text, g);
