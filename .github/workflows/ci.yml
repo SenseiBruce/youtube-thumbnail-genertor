@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "cursor/**"]
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -43,8 +43,6 @@ jobs:
       - run: chmod +x mvnw scripts/lock-deps.sh
       - name: lockfile check
         run: ./scripts/lock-deps.sh --check
-      - name: test
-        run: ./mvnw -B test
       - name: verify
         run: ./mvnw -B verify
       - name: Upload Surefire and JaCoCo reports

@@ -19,9 +19,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -163,6 +160,9 @@ class ThumbnailControllerTest {
                         .param("count", "1"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("validation_error"));
+    }
+
+    @Test
     void validateTitle_returnsValidForShortTitle() throws Exception {
         mockMvc.perform(post("/api/thumbnail/validate-title").param("title", "Short hook"))
                 .andExpect(status().isOk())
@@ -180,6 +180,9 @@ class ThumbnailControllerTest {
                 .andExpect(jsonPath("$.valid").value(false))
                 .andExpect(jsonPath("$.length").value(101))
                 .andExpect(jsonPath("$.message").value("Title exceeds 100 characters"));
+    }
+
+    @Test
     void enhancePrompt_returnsOriginalAndEnhanced() throws Exception {
         when(promptEnhancerService.enhance("raw title")).thenReturn("INSANE TITLE");
 
