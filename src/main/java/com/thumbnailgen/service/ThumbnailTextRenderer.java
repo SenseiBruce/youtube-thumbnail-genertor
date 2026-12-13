@@ -40,6 +40,10 @@ public class ThumbnailTextRenderer {
     public static final int OVERLAY_END_ALPHA = 120;
     public static final int MIN_FONT_SIZE = 30;
     public static final int FONT_SHRINK_STEP = 6;
+    /** Fill for words marked like {@code *THIS*} in a title. */
+    public static final Color HIGHLIGHT_COLOR = new Color(255, 59, 48);
+    /** Highlight fill used instead when the title sits on a mostly red background. */
+    public static final Color HIGHLIGHT_ON_RED = new Color(0, 200, 255);
 
     public BufferedImage drawSmartTitle(BufferedImage img, String title) {
         return drawSmartTitle(img, title, defaultCta());
@@ -188,7 +192,10 @@ public class ThumbnailTextRenderer {
         return brightness > 0.5 ? Color.BLACK : Color.WHITE;
     }
 
-    private void drawYouTubeText(Graphics2D g, BufferedImage img, String text, Rectangle area, boolean isMainTitle) {
+    private void drawYouTubeText(Graphics2D g, BufferedImage img, String rawText, Rectangle area,
+                                 boolean isMainTitle) {
+        TitleHighlight highlight = isMainTitle ? TitleHighlight.parse(rawText) : TitleHighlight.none(rawText);
+        String text = highlight.plainText();
         int h = img.getHeight();
         int w = img.getWidth();
 
@@ -230,12 +237,49 @@ public class ThumbnailTextRenderer {
                 + (area.height - (lines.size() - 1) * lineHeight + fm.getAscent() - fm.getDescent()) / 2;
 
         ColorScheme colors = getYouTubeColors(img, area, isMainTitle);
+        Color accent = highlight.hasHighlights() ? highlightColorFor(averageColorInArea(img, area)) : null;
+        int firstWord = 0;
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             Rectangle2D bounds = fm.getStringBounds(line, g);
             int x = area.x + (area.width - (int) bounds.getWidth()) / 2;
-            drawStyledLine(g, line, x, firstBaseline + i * lineHeight, colors, isMainTitle);
+            int y = firstBaseline + i * lineHeight;
+            drawStyledLine(g, line, x, y, colors, isMainTitle);
+            if (highlight.hasHighlights()) {
+                fillHighlightedWords(g, line, x, y, highlight, firstWord, accent);
+            }
+            firstWord += line.split(" ").length;
         }
+    }
+
+    /**
+     * Repaints the fill of each highlighted word in {@code line} in {@code accent}, leaving
+     * the shadow and outline drawn by {@link #drawStyledLine} as they are.
+     */
+    private static void fillHighlightedWords(Graphics2D g, String line, int x, int y, TitleHighlight highlight,
+                                             int firstWord, Color accent) {
+        FontMetrics fm = g.getFontMetrics();
+        g.setPaint(accent);
+        int start = 0;
+        int index = firstWord;
+        while (start < line.length()) {
+            int end = line.indexOf(' ', start);
+            if (end < 0) {
+                end = line.length();
+            }
+            if (highlight.isHighlighted(index)) {
+                g.drawString(line.substring(start, end), x + fm.stringWidth(line.substring(0, start)), y);
+            }
+            index++;
+            start = end + 1;
+        }
+    }
+
+    /** Red, or cyan when the text sits on a mostly red background. */
+    static Color highlightColorFor(Color background) {
+        boolean reddish = background.getRed() > background.getGreen() + 60
+                && background.getRed() > background.getBlue() + 60;
+        return reddish ? HIGHLIGHT_ON_RED : HIGHLIGHT_COLOR;
     }
 
     private void drawStyledLine(Graphics2D g, String text, int x, int y, ColorScheme colors, boolean isMainTitle) {
