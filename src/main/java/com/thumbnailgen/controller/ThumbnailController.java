@@ -4,9 +4,13 @@ import com.thumbnailgen.dto.EnhancePromptResponse;
 import com.thumbnailgen.dto.ThumbnailStyleResponse;
 import com.thumbnailgen.dto.TitleValidationResponse;
 import com.thumbnailgen.service.AIAssistantService;
+import com.thumbnailgen.service.ChannelLogo;
+import com.thumbnailgen.service.FitMode;
 import com.thumbnailgen.service.ImageService;
 import com.thumbnailgen.service.PromptEnhancerService;
+import com.thumbnailgen.service.TextPlacement;
 import com.thumbnailgen.service.ThumbnailFormat;
+import com.thumbnailgen.service.ThumbnailOptions;
 import com.thumbnailgen.service.ThumbnailTextRenderer;
 import com.thumbnailgen.service.TitleValidator;
 import jakarta.validation.constraints.NotBlank;
@@ -52,31 +56,48 @@ public class ThumbnailController {
             @RequestParam("title") @NotBlank String title,
             @RequestParam(value = "enhancePrompt", required = false, defaultValue = "false") boolean enhancePrompt,
             @RequestParam(value = "format", required = false, defaultValue = "png") String format,
-            @RequestParam(value = "cta", required = false) String cta
+            @RequestParam(value = "cta", required = false) String cta,
+            @RequestParam(value = "fit", required = false) String fit,
+            @RequestParam(value = "placement", required = false) String placement,
+            @RequestParam(value = "logo", required = false) MultipartFile logo
     ) throws IOException {
         requireNonEmptyUpload(file);
-        ThumbnailFormat outputFormat = ThumbnailFormat.parse(format);
-        String ctaText = ThumbnailTextRenderer.resolveCta(cta);
+        ThumbnailOptions options = ThumbnailOptions.defaults()
+                .withFormat(ThumbnailFormat.parse(format))
+                .withCta(ThumbnailTextRenderer.resolveCta(cta))
+                .withFit(FitMode.parse(fit))
+                .withPlacement(TextPlacement.resolvePlacement(placement))
+                .withLogo(readLogo(logo));
         if (enhancePrompt) {
             title = promptEnhancerService.enhance(title);
         }
 
-        byte[] result = imageService.generateThumbnail(file.getBytes(), title, outputFormat, ctaText);
-        return imageResponse(result, outputFormat);
+        byte[] result = imageService.generateThumbnail(file.getBytes(), title, options);
+        return imageResponse(result, options.format());
     }
 
     @PostMapping(value = "/ai-generate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<byte[]> generateAIThumbnail(
             @RequestParam("file") @NotNull MultipartFile file,
             @RequestParam("topic") @NotBlank String topic,
-            @RequestParam(value = "format", required = false, defaultValue = "png") String format
+            @RequestParam(value = "format", required = false, defaultValue = "png") String format,
+            @RequestParam(value = "fit", required = false) String fit,
+            @RequestParam(value = "placement", required = false) String placement,
+            @RequestParam(value = "logo", required = false) MultipartFile logo
     ) throws IOException {
         requireNonEmptyUpload(file);
-        ThumbnailFormat outputFormat = ThumbnailFormat.parse(format);
+        ThumbnailOptions options = ThumbnailOptions.defaults()
+                .withFormat(ThumbnailFormat.parse(format))
+                .withFit(FitMode.parse(fit))
+                .withLogo(readLogo(logo));
+        String placementOverride = TextPlacement.resolvePlacement(placement);
         byte[] imageBytes = file.getBytes();
         AIAssistantService.ThumbnailStyle aiStyle = aiAssistantService.suggestThumbnailStyle(topic, imageBytes);
-        byte[] result = imageService.generateAIThumbnail(imageBytes, aiStyle, outputFormat);
-        return imageResponse(result, outputFormat);
+        if (placementOverride != null) {
+            aiStyle = aiStyle.withPlacement(placementOverride);
+        }
+        byte[] result = imageService.generateAIThumbnail(imageBytes, aiStyle, options);
+        return imageResponse(result, options.format());
     }
 
     @PostMapping(value = "/validate-title")
@@ -115,21 +136,37 @@ public class ThumbnailController {
     @PostMapping(value = "/generate-variants", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<byte[]> generateVariants(
             @RequestParam("file") @NotNull MultipartFile file,
-            @RequestParam("title") @NotBlank String title,
+            @RequestParam(value = "title", required = false) String title,
+            @RequestParam(value = "titles", required = false) String customTitles,
             @RequestParam(value = "count", required = false, defaultValue = "3") int count,
-            @RequestParam(value = "cta", required = false) String cta
+            @RequestParam(value = "cta", required = false) String cta,
+            @RequestParam(value = "fit", required = false) String fit,
+            @RequestParam(value = "placement", required = false) String placement,
+            @RequestParam(value = "logo", required = false) MultipartFile logo
     ) throws IOException {
         requireNonEmptyUpload(file);
-        if (count < 2 || count > 5) {
-            throw new IllegalArgumentException("count must be between 2 and 5");
+        ThumbnailOptions options = ThumbnailOptions.defaults()
+                .withCta(ThumbnailTextRenderer.resolveCta(cta))
+                .withFit(FitMode.parse(fit))
+                .withPlacement(TextPlacement.resolvePlacement(placement))
+                .withLogo(readLogo(logo));
+        List<String> titles;
+        if (customTitles != null && !customTitles.isBlank()) {
+            titles = PromptEnhancerService.parseCustomVariants(customTitles);
+        } else {
+            if (title == null || title.isBlank()) {
+                throw new IllegalArgumentException("title or titles is required");
+            }
+            if (count < 2 || count > 5) {
+                throw new IllegalArgumentException("count must be between 2 and 5");
+            }
+            titles = promptEnhancerService.enhanceVariants(title, count);
         }
-        String ctaText = ThumbnailTextRenderer.resolveCta(cta);
-        List<String> titles = promptEnhancerService.enhanceVariants(title, count);
         byte[] imageBytes = file.getBytes();
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ZipOutputStream zos = new ZipOutputStream(baos)) {
             for (int i = 0; i < titles.size(); i++) {
-                byte[] png = imageService.generateThumbnail(imageBytes, titles.get(i), ThumbnailFormat.PNG, ctaText);
+                byte[] png = imageService.generateThumbnail(imageBytes, titles.get(i), options);
                 zos.putNextEntry(new ZipEntry("variant-" + (i + 1) + ".png"));
                 zos.write(png);
                 zos.closeEntry();
@@ -148,6 +185,13 @@ public class ThumbnailController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(format.getMediaType()))
                 .body(body);
+    }
+
+    private static ChannelLogo readLogo(MultipartFile logo) throws IOException {
+        if (logo == null || logo.isEmpty()) {
+            return null;
+        }
+        return ChannelLogo.read(logo.getBytes());
     }
 
     private static void requireNonEmptyUpload(MultipartFile file) {
