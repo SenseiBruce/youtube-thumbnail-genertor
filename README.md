@@ -8,7 +8,7 @@ on uploaded images with optional ChatGPT styling and HuggingFace-based text plac
 ```
 Client ──► ThumbnailController (@Validated)
               ├── PromptEnhancerService   (local title hooks)
-              ├── ImageService + TextPlacement  (resize 1280x720, draw text)
+              ├── ImageService + TextPlacement  (fit to 1280x720, draw text)
               ├── AIAssistantService      (OpenAI chat completions)
               ├── HuggingFaceService      (object detection → placement)
               └── ThumbnailMetrics        (Micrometer fallback counter)
@@ -114,11 +114,11 @@ make docker-up
 | `GET` | `/api/canvas` | Output canvas size (`width`/`height`, 1280×720) |
 | `GET` | `/api/output-format` | Generated image format (`format`, `mediaType`; PNG) |
 | `GET` | `/api/defaults` | Canvas size, PNG output, recommended title max chars |
-| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`) |
+| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`) |
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
-| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`) |
-| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 title-hook PNG variants (`file`, `title`, optional `count`, optional `cta`) |
+| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`) |
+| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 PNG variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `cta`, `fit`, `placement`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect check (`file`, 1280×720 / 16:9) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`) |
@@ -142,6 +142,33 @@ Most viewers see a thumbnail far smaller than 1280×720. Send a finished thumbna
 ### Call-to-action text
 
 `/generate` and `/generate-variants` draw a small call-to-action (`WATCH NOW` by default) in a second calm area of the image. Pass `cta` to change it, for example `cta=PART 2`, or send `cta=` (empty) to leave it off. Custom text is trimmed and can be up to 20 characters.
+
+### Fitting your image
+
+YouTube thumbnails are 16:9. When your upload has a different shape, `fit` decides what happens:
+
+- `crop` (default): fills the frame and trims the overflow evenly from both sides, so faces keep their proportions
+- `pad`: shows the whole image, with a blurred, darkened copy of it filling the empty sides (good for portrait phone shots)
+- `stretch`: squashes the image to fit, which is how every upload was handled before `fit` existed
+
+`fit` works on `/generate`, `/ai-generate` and `/generate-variants`. A 16:9 upload looks the same in every mode.
+
+### A/B test variants with your own titles
+
+`/generate-variants` normally writes 2–5 hook titles from your `title`. To test titles you wrote yourself, for example in YouTube's Test & Compare, send `titles` instead, one title per line (2–5 titles, up to 100 characters each). You get one PNG per title, in the order you gave them, plus `titles.txt`.
+
+### Title placement
+
+By default `/generate` and `/generate-variants` put the title in the calmest quarter of the image. Pass `placement` to choose instead: `top`, `bottom`, `left`, `right` or `center` (the same areas `GET /api/text-placements` describes), or `auto` for the default. The call-to-action then goes in a calm area clear of the title. On `/ai-generate`, `placement` overrides the spot the AI picked.
+
+### Channel logo
+
+Add a `logo` file (PNG with transparency works best) to `POST /api/thumbnail/generate`, `/ai-generate` or `/generate-variants` to stamp your channel logo on every thumbnail. It is scaled down to fit 200x100 (never scaled up), drawn at 90% opacity, and placed in whichever of the top-left, top-right or bottom-left corners the title and CTA left clearest. The bottom-right corner is never used, because YouTube covers it with the video-length badge. A logo that isn't a readable image returns 400.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F logo=@logo.png \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
 
 ## CI
 

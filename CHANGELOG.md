@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file.
 
 ### Added
 - `POST /api/thumbnail/preview` shows a finished thumbnail at three small sizes with a video-length badge, on a dark or light page
+- `logo` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` stamps your channel logo in the clearest corner, never bottom-right where YouTube shows the video length
+- `titles` on `POST /api/thumbnail/generate-variants` takes 2–5 of your own titles, one per line, instead of generated hooks
+- `placement` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` puts the title at `top`, `bottom`, `left`, `right` or `center` instead of the automatic spot
+- `fit` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` chooses how a non-16:9 upload fills the frame: `crop` (default), `pad` (blurred background) or `stretch`
 - `cta` on `POST /api/thumbnail/generate` and `/generate-variants` sets custom call-to-action text (up to 20 characters) or, when empty, leaves it off
 - `format=jpeg` on `POST /api/thumbnail/generate` and `/ai-generate` returns a JPEG kept under YouTube's 2 MB thumbnail limit (PNG stays the default)
 - `GET /api/title-font` returns the main title overlay font (`Impact`)
@@ -36,6 +40,7 @@ All notable changes to this project are documented in this file.
 - README license and community doc links
 
 ### Changed
+- Uploads that aren't 16:9 are now cropped to fill the frame instead of stretched; pass `fit=stretch` for the old behaviour
 - Read-only config endpoints now live in three controllers (`CanvasConfigController`, `TextStyleConfigController`, `PromptConfigController`) instead of 32 one-endpoint classes; URLs and JSON are unchanged
 - README: removed duplicated API rows and CI paragraph
 - PR CI uses Trivy (minutes) instead of OWASP NVD download (hours); drop duplicate `mvn test` before `verify`; cancel in-progress runs; run push CI on `main` only
