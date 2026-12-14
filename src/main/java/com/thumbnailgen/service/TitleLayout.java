@@ -19,7 +19,59 @@ public final class TitleLayout {
      */
     public static final int MAX_WRAP_WORDS = 30;
 
+    /** Marks a line that was shortened to fit. */
+    public static final String ELLIPSIS = "...";
+
     private TitleLayout() {
+    }
+
+    /**
+     * Returns {@code line} unchanged when it is at most {@code maxWidth} wide. Otherwise drops
+     * whole words from the end, then letters if one word is still too wide, and adds
+     * {@link #ELLIPSIS}, so the result fits. Returns the ellipsis alone when nothing else fits.
+     */
+    public static String shortenToWidth(String line, int maxWidth, ToIntFunction<String> width) {
+        if (width.applyAsInt(line) <= maxWidth) {
+            return line;
+        }
+        String kept = line.trim();
+        while (kept.contains(" ") && width.applyAsInt(kept + ELLIPSIS) > maxWidth) {
+            kept = kept.substring(0, kept.lastIndexOf(' ')).trim();
+        }
+        while (!kept.isEmpty() && width.applyAsInt(kept + ELLIPSIS) > maxWidth) {
+            kept = kept.substring(0, kept.length() - 1).trim();
+        }
+        return kept + ELLIPSIS;
+    }
+
+    /**
+     * Lays {@code text} out on at most {@code maxLines} lines no wider than {@code maxWidth}.
+     * Uses the whole text when it fits; otherwise keeps as many leading words as fit and ends
+     * with {@link #ELLIPSIS}. A single word too wide for a line is cut letter by letter.
+     */
+    public static List<String> fitWithEllipsis(String text, int maxLines, int maxWidth,
+                                               ToIntFunction<String> width) {
+        String[] words = text.trim().split("\\s+");
+        int start = Math.min(words.length, MAX_WRAP_WORDS);
+        for (int kept = start; kept >= 1; kept--) {
+            String candidate = String.join(" ", Arrays.copyOfRange(words, 0, kept))
+                    + (kept < words.length ? ELLIPSIS : "");
+            for (int lines = 1; lines <= maxLines; lines++) {
+                List<String> laidOut = lines == 1 ? List.of(candidate) : splitInto(candidate, lines, width);
+                if (laidOut.size() == lines && widest(laidOut, width) <= maxWidth) {
+                    return laidOut;
+                }
+            }
+        }
+        return List.of(shortenToWidth(words[0], maxWidth, width));
+    }
+
+    private static int widest(List<String> lines, ToIntFunction<String> width) {
+        int widest = 0;
+        for (String line : lines) {
+            widest = Math.max(widest, width.applyAsInt(line));
+        }
+        return widest;
     }
 
     /**

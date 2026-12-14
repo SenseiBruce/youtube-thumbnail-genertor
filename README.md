@@ -147,6 +147,8 @@ Most viewers see a thumbnail far smaller than 1280×720. Send a finished thumbna
 
 A title that would have to shrink to fit on one line is broken at spaces onto two or three balanced lines when that lets it be drawn larger. Short titles that fit at full size stay on one line.
 
+If a title still doesn't fit at the smallest size, even on three lines, it is cut after the last whole word that fits and ends with `...`, so nothing runs off the image. A title cut this way keeps at most its first 30 words. The AI title on `/ai-generate` is shortened the same way when it is too wide.
+
 ### Fitting your image
 
 YouTube thumbnails are 16:9. When your upload has a different shape, `fit` decides what happens:

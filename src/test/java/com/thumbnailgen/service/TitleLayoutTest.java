@@ -46,6 +46,49 @@ class TitleLayoutTest {
     }
 
     @Test
+    void fitWithEllipsis_keepsWholeTextWhenItFits() {
+        assertEquals(List.of("BIG NEWS TODAY"), TitleLayout.fitWithEllipsis("BIG NEWS TODAY", 3, 20, String::length));
+    }
+
+    @Test
+    void fitWithEllipsis_wrapsBeforeCuttingWords() {
+        assertEquals(List.of("BIG NEWS", "TODAY"), TitleLayout.fitWithEllipsis("BIG NEWS TODAY", 3, 8, String::length));
+    }
+
+    @Test
+    void fitWithEllipsis_dropsWordsFromTheEndOnlyOnce() {
+        List<String> lines = TitleLayout.fitWithEllipsis(
+                "ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN", 2, 12, String::length);
+
+        assertEquals(List.of("ONE TWO", "THREE..."), lines);
+    }
+
+    @Test
+    void fitWithEllipsis_cutsOneLongWord() {
+        assertEquals(List.of("SUPERCA..."), TitleLayout.fitWithEllipsis("SUPERCALIFRAGILISTIC DAY", 3, 10, String::length));
+    }
+
+    @Test
+    void shortenToWidth_keepsLineThatFits() {
+        assertEquals("BIG NEWS", TitleLayout.shortenToWidth("BIG NEWS", 8, String::length));
+    }
+
+    @Test
+    void shortenToWidth_dropsWholeWordsFirst() {
+        assertEquals("THE BEST...", TitleLayout.shortenToWidth("THE BEST PIZZA EVER", 12, String::length));
+    }
+
+    @Test
+    void shortenToWidth_cutsLettersOfOneLongWord() {
+        assertEquals("SUPERCA...", TitleLayout.shortenToWidth("SUPERCALIFRAGILISTIC", 10, String::length));
+    }
+
+    @Test
+    void shortenToWidth_returnsEllipsisWhenNothingElseFits() {
+        assertEquals("...", TitleLayout.shortenToWidth("WOW", 2, String::length));
+    }
+
+    @Test
     void splitInto_oneLineReturnsTextUnchanged() {
         assertEquals(List.of("BIG NEWS"), TitleLayout.splitInto("BIG NEWS", 1, String::length));
     }
