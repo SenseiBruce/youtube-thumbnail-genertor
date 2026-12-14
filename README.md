@@ -143,6 +143,10 @@ Most viewers see a thumbnail far smaller than 1280×720. Send a finished thumbna
 
 `/generate` and `/generate-variants` draw a small call-to-action (`WATCH NOW` by default) in a second calm area of the image. Pass `cta` to change it, for example `cta=PART 2`, or send `cta=` (empty) to leave it off. Custom text is trimmed and can be up to 20 characters.
 
+### Highlighting words
+
+Wrap words in asterisks to draw them in an accent colour, for example `title=I QUIT MY *JOB*` or `title=THE *BIG WIN* TODAY`. The asterisks aren't drawn. Highlighted words are red, or cyan when the title sits on a mostly red background. A lone `*`, or one at the end of a word like `5*`, is drawn as written. Markers work on the title you send to `/generate`; titles rewritten by `enhancePrompt=true` or the variant pack's hooks come back without them.
+
 ### Long titles
 
 A title that would have to shrink to fit on one line is broken at spaces onto two or three balanced lines when that lets it be drawn larger. Short titles that fit at full size stay on one line.
