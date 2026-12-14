@@ -7,6 +7,7 @@ import com.thumbnailgen.service.AIAssistantService;
 import com.thumbnailgen.service.FitMode;
 import com.thumbnailgen.service.ImageService;
 import com.thumbnailgen.service.PromptEnhancerService;
+import com.thumbnailgen.service.TextPlacement;
 import com.thumbnailgen.service.ThumbnailFormat;
 import com.thumbnailgen.service.ThumbnailOptions;
 import com.thumbnailgen.service.ThumbnailTextRenderer;
@@ -55,13 +56,15 @@ public class ThumbnailController {
             @RequestParam(value = "enhancePrompt", required = false, defaultValue = "false") boolean enhancePrompt,
             @RequestParam(value = "format", required = false, defaultValue = "png") String format,
             @RequestParam(value = "cta", required = false) String cta,
-            @RequestParam(value = "fit", required = false) String fit
+            @RequestParam(value = "fit", required = false) String fit,
+            @RequestParam(value = "placement", required = false) String placement
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withFormat(ThumbnailFormat.parse(format))
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
-                .withFit(FitMode.parse(fit));
+                .withFit(FitMode.parse(fit))
+                .withPlacement(TextPlacement.resolvePlacement(placement));
         if (enhancePrompt) {
             title = promptEnhancerService.enhance(title);
         }
@@ -75,14 +78,19 @@ public class ThumbnailController {
             @RequestParam("file") @NotNull MultipartFile file,
             @RequestParam("topic") @NotBlank String topic,
             @RequestParam(value = "format", required = false, defaultValue = "png") String format,
-            @RequestParam(value = "fit", required = false) String fit
+            @RequestParam(value = "fit", required = false) String fit,
+            @RequestParam(value = "placement", required = false) String placement
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withFormat(ThumbnailFormat.parse(format))
                 .withFit(FitMode.parse(fit));
+        String placementOverride = TextPlacement.resolvePlacement(placement);
         byte[] imageBytes = file.getBytes();
         AIAssistantService.ThumbnailStyle aiStyle = aiAssistantService.suggestThumbnailStyle(topic, imageBytes);
+        if (placementOverride != null) {
+            aiStyle = aiStyle.withPlacement(placementOverride);
+        }
         byte[] result = imageService.generateAIThumbnail(imageBytes, aiStyle, options);
         return imageResponse(result, options.format());
     }
@@ -126,7 +134,8 @@ public class ThumbnailController {
             @RequestParam("title") @NotBlank String title,
             @RequestParam(value = "count", required = false, defaultValue = "3") int count,
             @RequestParam(value = "cta", required = false) String cta,
-            @RequestParam(value = "fit", required = false) String fit
+            @RequestParam(value = "fit", required = false) String fit,
+            @RequestParam(value = "placement", required = false) String placement
     ) throws IOException {
         requireNonEmptyUpload(file);
         if (count < 2 || count > 5) {
@@ -134,7 +143,8 @@ public class ThumbnailController {
         }
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
-                .withFit(FitMode.parse(fit));
+                .withFit(FitMode.parse(fit))
+                .withPlacement(TextPlacement.resolvePlacement(placement));
         List<String> titles = promptEnhancerService.enhanceVariants(title, count);
         byte[] imageBytes = file.getBytes();
         ByteArrayOutputStream baos = new ByteArrayOutputStream();

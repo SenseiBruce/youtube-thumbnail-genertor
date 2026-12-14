@@ -14,6 +14,7 @@ class ThumbnailOptionsTest {
         assertEquals(ThumbnailFormat.PNG, options.format());
         assertEquals(ThumbnailTextRenderer.DEFAULT_CTA, options.cta());
         assertEquals(FitMode.CROP, options.fit());
+        assertNull(options.placement());
     }
 
     @Test
@@ -21,10 +22,12 @@ class ThumbnailOptionsTest {
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withFormat(ThumbnailFormat.JPEG)
                 .withCta(null)
-                .withFit(FitMode.PAD);
+                .withFit(FitMode.PAD)
+                .withPlacement("left");
         assertEquals(ThumbnailFormat.JPEG, options.format());
         assertNull(options.cta());
         assertEquals(FitMode.PAD, options.fit());
+        assertEquals("left", options.placement());
         assertEquals(ThumbnailOptions.defaults(), ThumbnailOptions.defaults());
     }
 
