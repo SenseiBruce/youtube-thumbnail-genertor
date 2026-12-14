@@ -40,6 +40,7 @@ All notable changes to this project are documented in this file.
 - README license and community doc links
 
 ### Changed
+- Long titles now wrap onto up to three lines at a larger size instead of shrinking on one line; short titles that already fit are drawn exactly as before
 - Uploads that aren't 16:9 are now cropped to fill the frame instead of stretched; pass `fit=stretch` for the old behaviour
 - Read-only config endpoints now live in three controllers (`CanvasConfigController`, `TextStyleConfigController`, `PromptConfigController`) instead of 32 one-endpoint classes; URLs and JSON are unchanged
 - README: removed duplicated API rows and CI paragraph
