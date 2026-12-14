@@ -45,6 +45,34 @@ public class PromptEnhancerService {
     }
 
     /**
+     * Reads titles you wrote yourself for A/B variants, one per line. Blank lines are skipped and
+     * each title is trimmed; there must be {@value #MIN_VARIANT_COUNT} to {@value #MAX_VARIANT_COUNT}
+     * titles, each at most {@value TitleValidator#MAX_LENGTH} characters.
+     */
+    public static List<String> parseCustomVariants(String lines) {
+        List<String> titles = new ArrayList<>();
+        if (lines != null) {
+            for (String line : lines.split("\\R")) {
+                String title = line.trim();
+                if (!title.isEmpty()) {
+                    titles.add(title);
+                }
+            }
+        }
+        if (titles.size() < MIN_VARIANT_COUNT || titles.size() > MAX_VARIANT_COUNT) {
+            throw new IllegalArgumentException("titles must list " + MIN_VARIANT_COUNT + " to "
+                    + MAX_VARIANT_COUNT + " titles, one per line");
+        }
+        for (String title : titles) {
+            if (title.length() > TitleValidator.MAX_LENGTH) {
+                throw new IllegalArgumentException(
+                        "each title must be at most " + TitleValidator.MAX_LENGTH + " characters");
+            }
+        }
+        return List.copyOf(titles);
+    }
+
+    /**
      * Deterministic set of distinct title hooks for A/B thumbnail variants.
      * Count is clamped to 2–5.
      */
