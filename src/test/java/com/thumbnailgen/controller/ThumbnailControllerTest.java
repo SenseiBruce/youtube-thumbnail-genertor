@@ -1,9 +1,11 @@
 package com.thumbnailgen.controller;
 
 import com.thumbnailgen.service.AIAssistantService;
+import com.thumbnailgen.service.FitMode;
 import com.thumbnailgen.service.ImageService;
 import com.thumbnailgen.service.PromptEnhancerService;
 import com.thumbnailgen.service.ThumbnailFormat;
+import com.thumbnailgen.service.ThumbnailOptions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -18,7 +20,6 @@ import java.util.Arrays;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,7 +48,7 @@ class ThumbnailControllerTest {
     @Test
     void generate_returnsPng() throws Exception {
         byte[] pngBytes = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47};
-        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailFormat.PNG), eq("WATCH NOW")))
+        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailOptions.defaults())))
                 .thenReturn(pngBytes);
 
         MockMultipartFile file = new MockMultipartFile(
@@ -64,7 +65,7 @@ class ThumbnailControllerTest {
     @Test
     void generate_withEnhancePrompt_usesEnhancedTitle() throws Exception {
         when(promptEnhancerService.enhance("raw")).thenReturn("EPIC RAW");
-        when(imageService.generateThumbnail(any(byte[].class), eq("EPIC RAW"), eq(ThumbnailFormat.PNG), eq("WATCH NOW")))
+        when(imageService.generateThumbnail(any(byte[].class), eq("EPIC RAW"), eq(ThumbnailOptions.defaults())))
                 .thenReturn(new byte[]{9});
 
         MockMultipartFile file = new MockMultipartFile(
@@ -81,7 +82,7 @@ class ThumbnailControllerTest {
     @Test
     void generate_withJpegFormat_returnsJpeg() throws Exception {
         byte[] jpegBytes = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
-        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailFormat.JPEG), eq("WATCH NOW")))
+        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailOptions.defaults().withFormat(ThumbnailFormat.JPEG))))
                 .thenReturn(jpegBytes);
 
         MockMultipartFile file = new MockMultipartFile(
@@ -117,7 +118,7 @@ class ThumbnailControllerTest {
                 "AI TITLE", "#FFFFFF", "#FFFF00", "Impact", "top");
         when(aiAssistantService.suggestThumbnailStyle(eq("cooking"), any(byte[].class)))
                 .thenReturn(style);
-        when(imageService.generateAIThumbnail(any(byte[].class), eq(style), eq(ThumbnailFormat.JPEG)))
+        when(imageService.generateAIThumbnail(any(byte[].class), eq(style), eq(ThumbnailOptions.defaults().withFormat(ThumbnailFormat.JPEG))))
                 .thenReturn(jpegBytes);
 
         MockMultipartFile file = new MockMultipartFile(
@@ -135,7 +136,7 @@ class ThumbnailControllerTest {
     @Test
     void generate_withCustomCta_passesTrimmedCta() throws Exception {
         byte[] pngBytes = new byte[]{(byte) 0x89, 0x50};
-        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailFormat.PNG), eq("PART 2")))
+        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailOptions.defaults().withCta("PART 2"))))
                 .thenReturn(pngBytes);
 
         MockMultipartFile file = new MockMultipartFile(
@@ -152,7 +153,7 @@ class ThumbnailControllerTest {
     @Test
     void generate_withBlankCta_drawsNoCta() throws Exception {
         byte[] pngBytes = new byte[]{(byte) 0x89, 0x51};
-        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailFormat.PNG), isNull()))
+        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailOptions.defaults().withCta(null))))
                 .thenReturn(pngBytes);
 
         MockMultipartFile file = new MockMultipartFile(
@@ -183,7 +184,7 @@ class ThumbnailControllerTest {
     void generateVariants_usesCustomCtaOnEveryVariant() throws Exception {
         when(promptEnhancerService.enhanceVariants("cooking", 2))
                 .thenReturn(Arrays.asList("INSANE COOKING", "CRAZY COOKING"));
-        when(imageService.generateThumbnail(any(byte[].class), anyString(), eq(ThumbnailFormat.PNG), eq("NEW")))
+        when(imageService.generateThumbnail(any(byte[].class), anyString(), eq(ThumbnailOptions.defaults().withCta("NEW"))))
                 .thenReturn(new byte[]{(byte) 0x89, 0x50});
 
         MockMultipartFile file = new MockMultipartFile(
@@ -197,7 +198,81 @@ class ThumbnailControllerTest {
                 .andExpect(status().isOk());
 
         verify(imageService, times(2))
-                .generateThumbnail(any(byte[].class), anyString(), eq(ThumbnailFormat.PNG), eq("NEW"));
+                .generateThumbnail(any(byte[].class), anyString(), eq(ThumbnailOptions.defaults().withCta("NEW")));
+    }
+
+    @Test
+    void generate_withFitStretch_passesStretch() throws Exception {
+        byte[] pngBytes = new byte[]{(byte) 0x89, 0x50};
+        when(imageService.generateThumbnail(
+                any(byte[].class), eq("My Title"), eq(ThumbnailOptions.defaults().withFit(FitMode.STRETCH))))
+                .thenReturn(pngBytes);
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(file)
+                        .param("title", "My Title")
+                        .param("fit", "Stretch"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(pngBytes));
+    }
+
+    @Test
+    void generate_withUnknownFit_returnsBadRequest() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(file)
+                        .param("title", "My Title")
+                        .param("fit", "zoom"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("fit must be crop, pad or stretch"));
+    }
+
+    @Test
+    void aiGenerate_withFitPad_passesPad() throws Exception {
+        byte[] pngBytes = new byte[]{(byte) 0x89, 0x50};
+        AIAssistantService.ThumbnailStyle style = new AIAssistantService.ThumbnailStyle(
+                "AI TITLE", "#FFFFFF", "#FFFF00", "Impact", "top");
+        when(aiAssistantService.suggestThumbnailStyle(eq("cooking"), any(byte[].class)))
+                .thenReturn(style);
+        when(imageService.generateAIThumbnail(
+                any(byte[].class), eq(style), eq(ThumbnailOptions.defaults().withFit(FitMode.PAD))))
+                .thenReturn(pngBytes);
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{9, 9, 9});
+
+        mockMvc.perform(multipart("/api/thumbnail/ai-generate")
+                        .file(file)
+                        .param("topic", "cooking")
+                        .param("fit", "pad"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(pngBytes));
+    }
+
+    @Test
+    void generateVariants_usesFitOnEveryVariant() throws Exception {
+        ThumbnailOptions padded = ThumbnailOptions.defaults().withFit(FitMode.PAD);
+        when(promptEnhancerService.enhanceVariants("cooking", 2))
+                .thenReturn(Arrays.asList("INSANE COOKING", "CRAZY COOKING"));
+        when(imageService.generateThumbnail(any(byte[].class), anyString(), eq(padded)))
+                .thenReturn(new byte[]{(byte) 0x89, 0x50});
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate-variants")
+                        .file(file)
+                        .param("title", "cooking")
+                        .param("count", "2")
+                        .param("fit", "pad"))
+                .andExpect(status().isOk());
+
+        verify(imageService, times(2)).generateThumbnail(any(byte[].class), anyString(), eq(padded));
     }
 
     @Test
@@ -220,7 +295,7 @@ class ThumbnailControllerTest {
                 "AI TITLE", "#FFFFFF", "#FFFF00", "Impact", "top");
         when(aiAssistantService.suggestThumbnailStyle(eq("cooking"), any(byte[].class)))
                 .thenReturn(style);
-        when(imageService.generateAIThumbnail(any(byte[].class), eq(style), eq(ThumbnailFormat.PNG)))
+        when(imageService.generateAIThumbnail(any(byte[].class), eq(style), eq(ThumbnailOptions.defaults())))
                 .thenReturn(pngBytes);
 
         MockMultipartFile file = new MockMultipartFile(
@@ -256,7 +331,7 @@ class ThumbnailControllerTest {
     void generateVariants_returnsZipOfDistinctTitles() throws Exception {
         when(promptEnhancerService.enhanceVariants("cooking", 3))
                 .thenReturn(Arrays.asList("INSANE COOKING", "CRAZY COOKING", "SHOCKING COOKING"));
-        when(imageService.generateThumbnail(any(byte[].class), anyString(), eq(ThumbnailFormat.PNG), eq("WATCH NOW")))
+        when(imageService.generateThumbnail(any(byte[].class), anyString(), eq(ThumbnailOptions.defaults())))
                 .thenReturn(new byte[]{(byte) 0x89, 0x50});
 
         MockMultipartFile file = new MockMultipartFile(
@@ -271,7 +346,7 @@ class ThumbnailControllerTest {
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"thumbnail-variants.zip\""));
 
         verify(imageService, times(3))
-                .generateThumbnail(any(byte[].class), anyString(), eq(ThumbnailFormat.PNG), eq("WATCH NOW"));
+                .generateThumbnail(any(byte[].class), anyString(), eq(ThumbnailOptions.defaults()));
     }
 
     @Test

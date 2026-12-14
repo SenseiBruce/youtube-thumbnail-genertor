@@ -19,11 +19,11 @@ public class ImageService {
     }
 
     public byte[] generateThumbnail(byte[] imageBytes, String title) throws IOException {
-        return generateThumbnail(imageBytes, title, ThumbnailFormat.PNG);
+        return generateThumbnail(imageBytes, title, ThumbnailOptions.defaults());
     }
 
     public byte[] generateThumbnail(byte[] imageBytes, String title, ThumbnailFormat format) throws IOException {
-        return generateThumbnail(imageBytes, title, format, ThumbnailTextRenderer.DEFAULT_CTA);
+        return generateThumbnail(imageBytes, title, ThumbnailOptions.defaults().withFormat(format));
     }
 
     /**
@@ -31,22 +31,35 @@ public class ImageService {
      */
     public byte[] generateThumbnail(byte[] imageBytes, String title, ThumbnailFormat format, String cta)
             throws IOException {
+        return generateThumbnail(imageBytes, title, ThumbnailOptions.defaults().withFormat(format).withCta(cta));
+    }
+
+    public byte[] generateThumbnail(byte[] imageBytes, String title, ThumbnailOptions options) throws IOException {
         BufferedImage src = readImage(imageBytes);
-        BufferedImage enhanced = imageEnhancer.enhance(src);
-        BufferedImage finalImage = textRenderer.drawSmartTitle(enhanced, title, cta);
-        return ThumbnailEncoder.encode(finalImage, format);
+        BufferedImage enhanced = imageEnhancer.enhance(src, options.fit());
+        BufferedImage finalImage = textRenderer.drawSmartTitle(enhanced, title, options.cta());
+        return ThumbnailEncoder.encode(finalImage, options.format());
     }
 
     public byte[] generateAIThumbnail(byte[] imageBytes, AIAssistantService.ThumbnailStyle aiStyle) throws IOException {
-        return generateAIThumbnail(imageBytes, aiStyle, ThumbnailFormat.PNG);
+        return generateAIThumbnail(imageBytes, aiStyle, ThumbnailOptions.defaults());
     }
 
     public byte[] generateAIThumbnail(
             byte[] imageBytes, AIAssistantService.ThumbnailStyle aiStyle, ThumbnailFormat format) throws IOException {
+        return generateAIThumbnail(imageBytes, aiStyle, ThumbnailOptions.defaults().withFormat(format));
+    }
+
+    /**
+     * Generates an AI-styled thumbnail; the CTA in {@code options} is not used here.
+     */
+    public byte[] generateAIThumbnail(
+            byte[] imageBytes, AIAssistantService.ThumbnailStyle aiStyle, ThumbnailOptions options)
+            throws IOException {
         BufferedImage src = readImage(imageBytes);
-        BufferedImage enhanced = imageEnhancer.enhance(src);
+        BufferedImage enhanced = imageEnhancer.enhance(src, options.fit());
         BufferedImage finalImage = textRenderer.drawAIStyledTitle(enhanced, aiStyle);
-        return ThumbnailEncoder.encode(finalImage, format);
+        return ThumbnailEncoder.encode(finalImage, options.format());
     }
 
     private static BufferedImage readImage(byte[] imageBytes) throws IOException {
