@@ -8,6 +8,7 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -77,6 +78,72 @@ class ThumbnailTextRendererTest {
     }
 
     @Test
+    void drawSmartTitle_nullPlacementMatchesThreeArgVersion() {
+        BufferedImage img = solid(1280, 720, Color.DARK_GRAY);
+        assertTrue(samePixels(
+                renderer.drawSmartTitle(img, "TITLE", "WATCH NOW"),
+                renderer.drawSmartTitle(img, "TITLE", "WATCH NOW", null)));
+    }
+
+    @Test
+    void drawSmartTitle_bottomPlacementDrawsOnlyInBottomBand() {
+        BufferedImage img = solid(1280, 720, Color.DARK_GRAY);
+
+        BufferedImage out = renderer.drawSmartTitle(img, "TITLE", null, "bottom");
+
+        assertEquals(0, changedPixels(img, out, 0, 0, 1280, 400), "top of the image is untouched");
+        assertTrue(changedPixels(img, out, 0, 460, 1280, 260) > 0, "title is drawn in the bottom band");
+    }
+
+    @Test
+    void ctaAreaAwayFrom_topTitlePutsCtaInLowerHalf() {
+        Rectangle zone = TextPlacement.safeZone(1280, 720);
+        Rectangle top = TextPlacement.getPlacementArea(zone, "top");
+        List<Rectangle> quarters = List.of(
+                new Rectangle(80, 60, 560, 300),
+                new Rectangle(640, 60, 560, 300),
+                new Rectangle(80, 360, 560, 300),
+                new Rectangle(640, 360, 560, 300));
+
+        Rectangle cta = renderer.ctaAreaAwayFrom(top, quarters);
+
+        assertEquals(new Rectangle(80, 510, 560, 150), cta);
+    }
+
+    @Test
+    void ctaAreaAwayFrom_centerTitleKeepsCtaClearOfIt() {
+        Rectangle zone = TextPlacement.safeZone(1280, 720);
+        Rectangle center = TextPlacement.getPlacementArea(zone, "center");
+        List<Rectangle> quarters = List.of(
+                new Rectangle(80, 60, 560, 300),
+                new Rectangle(640, 60, 560, 300),
+                new Rectangle(80, 360, 560, 300),
+                new Rectangle(640, 360, 560, 300));
+
+        Rectangle cta = renderer.ctaAreaAwayFrom(center, quarters);
+
+        assertEquals(new Rectangle(80, 510, 560, 150), cta);
+        assertFalse(center.intersects(cta));
+    }
+
+    @Test
+    void ctaAreaAwayFrom_autoPlacementUsesNextCalmQuarter() {
+        Rectangle calmest = new Rectangle(80, 60, 560, 300);
+        List<Rectangle> quarters = List.of(
+                calmest,
+                new Rectangle(640, 60, 560, 300),
+                new Rectangle(80, 360, 560, 300));
+
+        assertEquals(new Rectangle(640, 210, 560, 150), renderer.ctaAreaAwayFrom(calmest, quarters));
+    }
+
+    @Test
+    void ctaAreaAwayFrom_returnsNullWhenEveryQuarterOverlaps() {
+        Rectangle whole = new Rectangle(0, 0, 1280, 720);
+        assertNull(renderer.ctaAreaAwayFrom(whole, List.of(new Rectangle(0, 0, 640, 360))));
+    }
+
+    @Test
     void parseColor_hexAndInvalid() {
         assertEquals(Color.RED, renderer.parseColor("#FF0000"));
         assertEquals(Color.WHITE, renderer.parseColor("not-a-color"));
@@ -130,6 +197,18 @@ class ThumbnailTextRendererTest {
         g.fillRect(0, 0, w, h);
         g.dispose();
         return image;
+    }
+
+    private static int changedPixels(BufferedImage before, BufferedImage after, int x0, int y0, int w, int h) {
+        int changed = 0;
+        for (int y = y0; y < y0 + h; y++) {
+            for (int x = x0; x < x0 + w; x++) {
+                if ((before.getRGB(x, y) & 0xFFFFFF) != (after.getRGB(x, y) & 0xFFFFFF)) {
+                    changed++;
+                }
+            }
+        }
+        return changed;
     }
 
     private static boolean samePixels(BufferedImage a, BufferedImage b) {

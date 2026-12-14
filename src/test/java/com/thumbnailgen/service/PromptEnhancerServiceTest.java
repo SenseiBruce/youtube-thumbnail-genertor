@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PromptEnhancerServiceTest {
@@ -104,5 +105,30 @@ class PromptEnhancerServiceTest {
         assertEquals(18, words.size());
         assertTrue(words.contains("the"));
         assertTrue(words.contains("were"));
+    }
+
+    @Test
+    void parseCustomVariants_trimsAndSkipsBlankLines() {
+        assertEquals(List.of("I QUIT MY JOB", "WHY I LEFT", "DAY ONE"),
+                PromptEnhancerService.parseCustomVariants("  I QUIT MY JOB \r\n\nWHY I LEFT\nDAY ONE\n"));
+    }
+
+    @Test
+    void parseCustomVariants_needsTwoToFiveTitles() {
+        IllegalArgumentException tooFew = assertThrows(IllegalArgumentException.class,
+                () -> PromptEnhancerService.parseCustomVariants("ONLY ONE\n\n"));
+        assertEquals("titles must list 2 to 5 titles, one per line", tooFew.getMessage());
+        assertThrows(IllegalArgumentException.class,
+                () -> PromptEnhancerService.parseCustomVariants("A\nB\nC\nD\nE\nF"));
+        assertThrows(IllegalArgumentException.class, () -> PromptEnhancerService.parseCustomVariants(null));
+        assertEquals(5, PromptEnhancerService.parseCustomVariants("A\nB\nC\nD\nE").size());
+    }
+
+    @Test
+    void parseCustomVariants_rejectsOverlongTitle() {
+        String tooLong = "X".repeat(TitleValidator.MAX_LENGTH + 1);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> PromptEnhancerService.parseCustomVariants("SHORT\n" + tooLong));
+        assertEquals("each title must be at most 100 characters", e.getMessage());
     }
 }
