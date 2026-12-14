@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `logo` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` stamps your channel logo in the clearest corner, never bottom-right where YouTube shows the video length
 - `titles` on `POST /api/thumbnail/generate-variants` takes 2–5 of your own titles, one per line, instead of generated hooks
 - `placement` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` puts the title at `top`, `bottom`, `left`, `right` or `center` instead of the automatic spot
 - `fit` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` chooses how a non-16:9 upload fills the frame: `crop` (default), `pad` (blurred background) or `stretch`

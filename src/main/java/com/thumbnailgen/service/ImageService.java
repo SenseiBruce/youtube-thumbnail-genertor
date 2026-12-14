@@ -38,7 +38,7 @@ public class ImageService {
         BufferedImage src = readImage(imageBytes);
         BufferedImage enhanced = imageEnhancer.enhance(src, options.fit());
         BufferedImage finalImage = textRenderer.drawSmartTitle(enhanced, title, options.cta(), options.placement());
-        return ThumbnailEncoder.encode(finalImage, options.format());
+        return ThumbnailEncoder.encode(withLogo(enhanced, finalImage, options), options.format());
     }
 
     public byte[] generateAIThumbnail(byte[] imageBytes, AIAssistantService.ThumbnailStyle aiStyle) throws IOException {
@@ -59,7 +59,12 @@ public class ImageService {
         BufferedImage src = readImage(imageBytes);
         BufferedImage enhanced = imageEnhancer.enhance(src, options.fit());
         BufferedImage finalImage = textRenderer.drawAIStyledTitle(enhanced, aiStyle);
-        return ThumbnailEncoder.encode(finalImage, options.format());
+        return ThumbnailEncoder.encode(withLogo(enhanced, finalImage, options), options.format());
+    }
+
+    private static BufferedImage withLogo(BufferedImage beforeText, BufferedImage withText, ThumbnailOptions options) {
+        ChannelLogo logo = options.logo();
+        return logo == null ? withText : logo.stampOnto(beforeText, withText);
     }
 
     private static BufferedImage readImage(byte[] imageBytes) throws IOException {

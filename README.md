@@ -156,6 +156,15 @@ YouTube thumbnails are 16:9. When your upload has a different shape, `fit` decid
 
 By default `/generate` and `/generate-variants` put the title in the calmest quarter of the image. Pass `placement` to choose instead: `top`, `bottom`, `left`, `right` or `center` (the same areas `GET /api/text-placements` describes), or `auto` for the default. The call-to-action then goes in a calm area clear of the title. On `/ai-generate`, `placement` overrides the spot the AI picked.
 
+### Channel logo
+
+Add a `logo` file (PNG with transparency works best) to `POST /api/thumbnail/generate`, `/ai-generate` or `/generate-variants` to stamp your channel logo on every thumbnail. It is scaled down to fit 200x100 (never scaled up), drawn at 90% opacity, and placed in whichever of the top-left, top-right or bottom-left corners the title and CTA left clearest. The bottom-right corner is never used, because YouTube covers it with the video-length badge. A logo that isn't a readable image returns 400.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F logo=@logo.png \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs **`lint`**, **`test`**, and **`dependency-audit`**:
