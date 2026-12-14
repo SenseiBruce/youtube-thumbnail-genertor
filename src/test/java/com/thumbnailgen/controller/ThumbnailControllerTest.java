@@ -434,7 +434,7 @@ class ThumbnailControllerTest {
     @Test
     void generate_withLogo_passesLogoToImageService() throws Exception {
         when(imageService.generateThumbnail(any(byte[].class), eq("My Title"),
-                argThat(o -> o != null && o.logo() != null && o.logo().image().getWidth() == 40)))
+                argThat((ThumbnailOptions o) -> o != null && o.logo() != null && o.logo().image().getWidth() == 40)))
                 .thenReturn(new byte[]{7});
 
         mockMvc.perform(multipart("/api/thumbnail/generate")
@@ -473,7 +473,7 @@ class ThumbnailControllerTest {
         AIAssistantService.ThumbnailStyle style = new AIAssistantService.ThumbnailStyle(
                 "AI TITLE", "#FFFFFF", "#FFFF00", "Impact", "top");
         when(aiAssistantService.suggestThumbnailStyle(eq("cooking"), any(byte[].class))).thenReturn(style);
-        when(imageService.generateAIThumbnail(any(byte[].class), eq(style), argThat(o -> o != null && o.logo() != null)))
+        when(imageService.generateAIThumbnail(any(byte[].class), eq(style), argThat((ThumbnailOptions o) -> o != null && o.logo() != null)))
                 .thenReturn(new byte[]{5});
 
         mockMvc.perform(multipart("/api/thumbnail/ai-generate")
@@ -486,7 +486,7 @@ class ThumbnailControllerTest {
 
     @Test
     void generateVariants_withLogo_stampsEveryVariant() throws Exception {
-        when(imageService.generateThumbnail(any(byte[].class), anyString(), argThat(o -> o != null && o.logo() != null)))
+        when(imageService.generateThumbnail(any(byte[].class), anyString(), argThat((ThumbnailOptions o) -> o != null && o.logo() != null)))
                 .thenReturn(new byte[]{4});
 
         mockMvc.perform(multipart("/api/thumbnail/generate-variants")
@@ -495,7 +495,7 @@ class ThumbnailControllerTest {
                         .param("titles", "First title\nSecond title"))
                 .andExpect(status().isOk());
         verify(imageService, times(2)).generateThumbnail(
-                any(byte[].class), anyString(), argThat(o -> o != null && o.logo() != null));
+                any(byte[].class), anyString(), argThat((ThumbnailOptions o) -> o != null && o.logo() != null));
     }
 
     private static byte[] pngOf(int width, int height) throws Exception {
