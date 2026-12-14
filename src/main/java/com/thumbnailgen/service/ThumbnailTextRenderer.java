@@ -49,10 +49,20 @@ public class ThumbnailTextRenderer {
      * Draws the title and, when {@code cta} is not null, the CTA in a second calm region.
      */
     public BufferedImage drawSmartTitle(BufferedImage img, String title, String cta) {
+        return drawSmartTitle(img, title, cta, null);
+    }
+
+    /**
+     * Draws the title at {@code placement} (a {@link TextPlacement} key), or in the calmest
+     * quarter of the image when it is null, and the CTA, if any, in a calm area away from it.
+     */
+    public BufferedImage drawSmartTitle(BufferedImage img, String title, String cta, String placement) {
         Canvas canvas = prepareCanvas(img);
         Rectangle safeZone = TextPlacement.safeZone(canvas.width, canvas.height);
-        List<Rectangle> safeRegions = findSafeRegionsInZone(img, safeZone);
-        Rectangle mainArea = safeRegions.get(0);
+        List<Rectangle> calmestFirst = rankRegionsByCalm(img, safeZone);
+        Rectangle mainArea = placement == null
+                ? calmestFirst.get(0)
+                : TextPlacement.getPlacementArea(safeZone, placement);
 
         if (needsOverlay(img, mainArea)) {
             drawGradientOverlay(canvas.graphics, mainArea);
@@ -60,8 +70,9 @@ public class ThumbnailTextRenderer {
 
         drawYouTubeText(canvas.graphics, img, title, mainArea, true);
 
-        if (cta != null && safeRegions.size() > 1) {
-            drawYouTubeText(canvas.graphics, img, cta, safeRegions.get(1), false);
+        Rectangle ctaArea = ctaAreaAwayFrom(mainArea, calmestFirst);
+        if (cta != null && ctaArea != null) {
+            drawYouTubeText(canvas.graphics, img, cta, ctaArea, false);
         }
 
         return canvas.finish();
@@ -332,7 +343,7 @@ public class ThumbnailTextRenderer {
         g.fillRect(area.x, area.y, area.width, area.height);
     }
 
-    private List<Rectangle> findSafeRegionsInZone(BufferedImage img, Rectangle safeZone) {
+    private List<Rectangle> rankRegionsByCalm(BufferedImage img, Rectangle safeZone) {
         int rows = 2, cols = 2;
         int cellW = safeZone.width / cols, cellH = safeZone.height / rows;
 
@@ -349,20 +360,26 @@ public class ThumbnailTextRenderer {
         regions.sort((a, b) -> Double.compare(a.variance, b.variance));
 
         List<Rectangle> result = new ArrayList<>();
-        result.add(regions.get(0).rect);
+        for (RegionScore region : regions) {
+            result.add(region.rect);
+        }
+        return result;
+    }
 
-        for (int i = 1; i < regions.size(); i++) {
-            Rectangle candidate = regions.get(i).rect;
-            if (!overlapsSignificantly(result.get(0), candidate)) {
-                Rectangle ctaRect = new Rectangle(
-                        candidate.x, candidate.y + candidate.height / 2,
-                        candidate.width, candidate.height / 2);
-                result.add(ctaRect);
-                break;
+    /**
+     * Lower half of the calmest quarter whose lower half stays clear of {@code mainArea},
+     * or null if none does. Edges may touch; the areas may not overlap.
+     */
+    Rectangle ctaAreaAwayFrom(Rectangle mainArea, List<Rectangle> calmestFirst) {
+        for (Rectangle candidate : calmestFirst) {
+            Rectangle ctaArea = new Rectangle(
+                    candidate.x, candidate.y + candidate.height / 2,
+                    candidate.width, candidate.height / 2);
+            if (!mainArea.intersects(ctaArea)) {
+                return ctaArea;
             }
         }
-
-        return result;
+        return null;
     }
 
     private static class ColorScheme {
@@ -375,13 +392,6 @@ public class ThumbnailTextRenderer {
             this.secondary = secondary;
             this.outline = outline;
         }
-    }
-
-    private boolean overlapsSignificantly(Rectangle r1, Rectangle r2) {
-        Rectangle intersection = r1.intersection(r2);
-        double overlapArea = (double) intersection.width * intersection.height;
-        double minArea = Math.min((double) r1.width * r1.height, (double) r2.width * r2.height);
-        return overlapArea > minArea * 0.3;
     }
 
     private static class RegionScore {

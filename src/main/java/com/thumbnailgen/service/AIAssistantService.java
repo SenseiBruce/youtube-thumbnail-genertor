@@ -190,5 +190,10 @@ public class AIAssistantService {
             this.font = font;
             this.placement = placement;
         }
+
+        /** Returns a copy of this style with the title at {@code newPlacement}. */
+        public ThumbnailStyle withPlacement(String newPlacement) {
+            return new ThumbnailStyle(title, primaryColor, accentColor, font, newPlacement);
+        }
     }
 }

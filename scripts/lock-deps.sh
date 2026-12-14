@@ -4,14 +4,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 chmod +x ./mvnw
 
-./mvnw -B dependency:list \
+./mvnw -B org.apache.maven.plugins:maven-dependency-plugin:list \
   -DincludeScope=runtime \
   -DoutputFile="${PWD}/dependencies.lock"
 
 cp dependencies.lock pom.lock
 cp dependencies.lock .mvn/dependency-list.lock
 
-./mvnw -B dependency:tree \
+./mvnw -B org.apache.maven.plugins:maven-dependency-plugin:tree \
   -DoutputFile="${PWD}/maven-dependencies.txt"
 
 python3 - <<'PY'

@@ -1,0 +1,100 @@
+package com.thumbnailgen.service;
+
+import org.junit.jupiter.api.Test;
+
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ThumbnailPreviewServiceTest {
+
+    private final ThumbnailPreviewService service = new ThumbnailPreviewService();
+
+    @Test
+    void renderPreview_returnsPngSheetWithAllThreeSizes() throws IOException {
+        byte[] png = service.renderPreview(solidPng(1280, 720, Color.RED), PreviewTheme.DARK);
+
+        BufferedImage sheet = ImageIO.read(new ByteArrayInputStream(png));
+        assertNotNull(sheet);
+        assertEquals(24 + 360 + 24 + 246 + 24 + 168 + 24, sheet.getWidth());
+        assertEquals(24 + 202 + 32 + 24, sheet.getHeight());
+    }
+
+    @Test
+    void renderSheet_drawsEachThumbnailOnThemeBackground() {
+        BufferedImage sheet = ThumbnailPreviewService.renderSheet(solid(1280, 720, Color.RED), PreviewTheme.DARK);
+
+        assertEquals(PreviewTheme.DARK.getBackground().getRGB(), sheet.getRGB(2, 2));
+        for (int i = 0; i < ThumbnailPreviewService.SIZES.size(); i++) {
+            ThumbnailPreviewService.PreviewSize size = ThumbnailPreviewService.SIZES.get(i);
+            int centreX = ThumbnailPreviewService.xOf(i) + size.getWidth() / 2;
+            int centreY = ThumbnailPreviewService.PADDING + size.getHeight() / 2;
+            Color c = new Color(sheet.getRGB(centreX, centreY));
+            assertTrue(c.getRed() > 200 && c.getGreen() < 40 && c.getBlue() < 40,
+                    "preview " + size.getLabel() + " should show the thumbnail, got " + c);
+        }
+    }
+
+    @Test
+    void renderSheet_lightThemeUsesWhitePage() {
+        BufferedImage sheet = ThumbnailPreviewService.renderSheet(solid(640, 360, Color.BLUE), PreviewTheme.LIGHT);
+
+        assertEquals(Color.WHITE.getRGB(), sheet.getRGB(2, 2));
+    }
+
+    @Test
+    void renderSheet_coversBottomRightCornerWithLengthBadge() {
+        BufferedImage sheet = ThumbnailPreviewService.renderSheet(solid(1280, 720, Color.WHITE), PreviewTheme.DARK);
+
+        ThumbnailPreviewService.PreviewSize large = ThumbnailPreviewService.SIZES.get(0);
+        int x = ThumbnailPreviewService.xOf(0) + large.getWidth() - ThumbnailPreviewService.BADGE_MARGIN - 6;
+        int y = ThumbnailPreviewService.PADDING + large.getHeight() - ThumbnailPreviewService.BADGE_MARGIN - 4;
+        Color corner = new Color(sheet.getRGB(x, y));
+        assertTrue(corner.getRed() < 100, "badge should darken the corner, got " + corner);
+    }
+
+    @Test
+    void renderSheet_roundsThumbnailCorners() {
+        BufferedImage sheet = ThumbnailPreviewService.renderSheet(solid(1280, 720, Color.WHITE), PreviewTheme.DARK);
+
+        int left = ThumbnailPreviewService.xOf(0);
+        int top = ThumbnailPreviewService.PADDING;
+        assertEquals(PreviewTheme.DARK.getBackground().getRGB(), sheet.getRGB(left, top));
+    }
+
+    @Test
+    void renderPreview_rejectsEmptyUpload() {
+        assertThrows(IllegalArgumentException.class, () -> service.renderPreview(new byte[0], PreviewTheme.DARK));
+    }
+
+    @Test
+    void renderPreview_rejectsUnreadableImage() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.renderPreview(new byte[]{1, 2, 3}, PreviewTheme.DARK));
+        assertEquals("Uploaded file must be a readable image", ex.getMessage());
+    }
+
+    private static BufferedImage solid(int w, int h, Color color) {
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(color);
+        g.fillRect(0, 0, w, h);
+        g.dispose();
+        return img;
+    }
+
+    private static byte[] solidPng(int w, int h, Color color) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(solid(w, h, color), "png", out);
+        return out.toByteArray();
+    }
+}

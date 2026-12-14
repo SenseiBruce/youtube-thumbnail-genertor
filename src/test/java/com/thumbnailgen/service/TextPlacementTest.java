@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.awt.Rectangle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TextPlacementTest {
 
@@ -46,5 +48,26 @@ class TextPlacementTest {
         assertEquals(expected, TextPlacement.getPlacementArea(zone, null));
         assertEquals(expected, TextPlacement.getPlacementArea(zone, "unknown"));
         assertEquals("center", TextPlacement.DEFAULT_PLACEMENT);
+    }
+
+    @Test
+    void resolvePlacement_missingBlankOrAutoMeansAutomatic() {
+        assertNull(TextPlacement.resolvePlacement(null));
+        assertNull(TextPlacement.resolvePlacement(" "));
+        assertNull(TextPlacement.resolvePlacement("AUTO"));
+    }
+
+    @Test
+    void resolvePlacement_acceptsEachKeyIgnoringCase() {
+        for (String key : TextPlacement.PLACEMENTS) {
+            assertEquals(key, TextPlacement.resolvePlacement(" " + key.toUpperCase() + " "));
+        }
+    }
+
+    @Test
+    void resolvePlacement_rejectsUnknownKey() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> TextPlacement.resolvePlacement("middle"));
+        assertEquals("placement must be auto, top, bottom, left, right or center", e.getMessage());
     }
 }
