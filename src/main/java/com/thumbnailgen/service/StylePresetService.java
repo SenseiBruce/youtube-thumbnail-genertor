@@ -18,4 +18,34 @@ public class StylePresetService {
     public List<StylePreset> listPresets() {
         return PRESETS;
     }
+
+    /**
+     * Looks up a preset by its id, ignoring case and surrounding spaces. Returns null for a
+     * missing or blank id, meaning no preset.
+     *
+     * @throws IllegalArgumentException when the id names no preset
+     */
+    public static StylePreset findPreset(String id) {
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+        String wanted = id.trim();
+        for (StylePreset preset : PRESETS) {
+            if (preset.getId().equalsIgnoreCase(wanted)) {
+                return preset;
+            }
+        }
+        List<String> ids = PRESETS.stream().map(StylePreset::getId).toList();
+        throw new IllegalArgumentException("preset must be one of " + String.join(", ", ids));
+    }
+
+    /**
+     * Builds the drawing style for {@code title} in {@code preset}, with the title at
+     * {@code placementOverride} when it is not null, or at the preset's own placement.
+     */
+    public static AIAssistantService.ThumbnailStyle styleFor(StylePreset preset, String title, String placementOverride) {
+        String placement = placementOverride != null ? placementOverride : preset.getPlacement();
+        return new AIAssistantService.ThumbnailStyle(
+                title, preset.getPrimaryColor(), preset.getAccentColor(), preset.getFont(), placement);
+    }
 }

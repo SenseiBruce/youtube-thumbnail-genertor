@@ -1,6 +1,7 @@
 package com.thumbnailgen.controller;
 
 import com.thumbnailgen.dto.EnhancePromptResponse;
+import com.thumbnailgen.dto.StylePreset;
 import com.thumbnailgen.dto.ThumbnailStyleResponse;
 import com.thumbnailgen.dto.TitleValidationResponse;
 import com.thumbnailgen.service.AIAssistantService;
@@ -8,6 +9,7 @@ import com.thumbnailgen.service.ChannelLogo;
 import com.thumbnailgen.service.FitMode;
 import com.thumbnailgen.service.ImageService;
 import com.thumbnailgen.service.PromptEnhancerService;
+import com.thumbnailgen.service.StylePresetService;
 import com.thumbnailgen.service.TextPlacement;
 import com.thumbnailgen.service.ThumbnailFormat;
 import com.thumbnailgen.service.ThumbnailOptions;
@@ -59,9 +61,11 @@ public class ThumbnailController {
             @RequestParam(value = "cta", required = false) String cta,
             @RequestParam(value = "fit", required = false) String fit,
             @RequestParam(value = "placement", required = false) String placement,
-            @RequestParam(value = "logo", required = false) MultipartFile logo
+            @RequestParam(value = "logo", required = false) MultipartFile logo,
+            @RequestParam(value = "preset", required = false) String preset
     ) throws IOException {
         requireNonEmptyUpload(file);
+        StylePreset stylePreset = StylePresetService.findPreset(preset);
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withFormat(ThumbnailFormat.parse(format))
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
@@ -72,7 +76,14 @@ public class ThumbnailController {
             title = promptEnhancerService.enhance(title);
         }
 
-        byte[] result = imageService.generateThumbnail(file.getBytes(), title, options);
+        byte[] result;
+        if (stylePreset != null) {
+            AIAssistantService.ThumbnailStyle style =
+                    StylePresetService.styleFor(stylePreset, title, options.placement());
+            result = imageService.generateAIThumbnail(file.getBytes(), style, options);
+        } else {
+            result = imageService.generateThumbnail(file.getBytes(), title, options);
+        }
         return imageResponse(result, options.format());
     }
 

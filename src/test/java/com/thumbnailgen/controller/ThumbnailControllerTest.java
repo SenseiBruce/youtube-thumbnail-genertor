@@ -498,6 +498,49 @@ class ThumbnailControllerTest {
                 any(byte[].class), anyString(), argThat((ThumbnailOptions o) -> o != null && o.logo() != null));
     }
 
+    @Test
+    void generate_withPreset_drawsTitleInPresetStyle() throws Exception {
+        when(imageService.generateAIThumbnail(any(byte[].class),
+                argThat(st -> st != null && "My Title".equals(st.title) && "#FF2D2D".equals(st.primaryColor)
+                        && "Montserrat".equals(st.font) && "bottom".equals(st.placement)),
+                any(ThumbnailOptions.class)))
+                .thenReturn(new byte[]{3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(new MockMultipartFile("file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1}))
+                        .param("title", "My Title")
+                        .param("preset", "cinematic-red"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(new byte[]{3}));
+        verify(imageService, never()).generateThumbnail(any(byte[].class), anyString(), any(ThumbnailOptions.class));
+    }
+
+    @Test
+    void generate_withPresetAndPlacement_placementWins() throws Exception {
+        when(imageService.generateAIThumbnail(any(byte[].class),
+                argThat(st -> st != null && "left".equals(st.placement)), any(ThumbnailOptions.class)))
+                .thenReturn(new byte[]{2});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(new MockMultipartFile("file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1}))
+                        .param("title", "My Title")
+                        .param("preset", "cinematic-red")
+                        .param("placement", "left"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(new byte[]{2}));
+    }
+
+    @Test
+    void generate_withUnknownPreset_returnsBadRequest() throws Exception {
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(new MockMultipartFile("file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1}))
+                        .param("title", "My Title")
+                        .param("preset", "neon"))
+                .andExpect(status().isBadRequest());
+        verify(imageService, never()).generateAIThumbnail(
+                any(byte[].class), any(AIAssistantService.ThumbnailStyle.class), any(ThumbnailOptions.class));
+    }
+
     private static byte[] pngOf(int width, int height) throws Exception {
         BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
