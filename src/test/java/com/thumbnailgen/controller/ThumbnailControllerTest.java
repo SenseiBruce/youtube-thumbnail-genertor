@@ -15,7 +15,10 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -426,6 +429,80 @@ class ThumbnailControllerTest {
                         .param("titles", "A\nB\nC\nD\nE\nF"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("titles must list 2 to 5 titles, one per line"));
+    }
+
+    @Test
+    void generate_withLogo_passesLogoToImageService() throws Exception {
+        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"),
+                argThat(o -> o != null && o.logo() != null && o.logo().image().getWidth() == 40)))
+                .thenReturn(new byte[]{7});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(new MockMultipartFile("file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1}))
+                        .file(new MockMultipartFile("logo", "logo.png", MediaType.IMAGE_PNG_VALUE, pngOf(40, 20)))
+                        .param("title", "My Title"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(new byte[]{7}));
+    }
+
+    @Test
+    void generate_withEmptyLogo_usesNoLogo() throws Exception {
+        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(ThumbnailOptions.defaults())))
+                .thenReturn(new byte[]{8});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(new MockMultipartFile("file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1}))
+                        .file(new MockMultipartFile("logo", "logo.png", MediaType.IMAGE_PNG_VALUE, new byte[0]))
+                        .param("title", "My Title"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(new byte[]{8}));
+    }
+
+    @Test
+    void generate_withUnreadableLogo_returnsBadRequest() throws Exception {
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(new MockMultipartFile("file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1}))
+                        .file(new MockMultipartFile("logo", "logo.png", MediaType.IMAGE_PNG_VALUE, new byte[]{1, 2, 3}))
+                        .param("title", "My Title"))
+                .andExpect(status().isBadRequest());
+        verify(imageService, never()).generateThumbnail(any(byte[].class), anyString(), any(ThumbnailOptions.class));
+    }
+
+    @Test
+    void aiGenerate_withLogo_passesLogoToImageService() throws Exception {
+        AIAssistantService.ThumbnailStyle style = new AIAssistantService.ThumbnailStyle(
+                "AI TITLE", "#FFFFFF", "#FFFF00", "Impact", "top");
+        when(aiAssistantService.suggestThumbnailStyle(eq("cooking"), any(byte[].class))).thenReturn(style);
+        when(imageService.generateAIThumbnail(any(byte[].class), eq(style), argThat(o -> o != null && o.logo() != null)))
+                .thenReturn(new byte[]{5});
+
+        mockMvc.perform(multipart("/api/thumbnail/ai-generate")
+                        .file(new MockMultipartFile("file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1}))
+                        .file(new MockMultipartFile("logo", "logo.png", MediaType.IMAGE_PNG_VALUE, pngOf(30, 30)))
+                        .param("topic", "cooking"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(new byte[]{5}));
+    }
+
+    @Test
+    void generateVariants_withLogo_stampsEveryVariant() throws Exception {
+        when(imageService.generateThumbnail(any(byte[].class), anyString(), argThat(o -> o != null && o.logo() != null)))
+                .thenReturn(new byte[]{4});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate-variants")
+                        .file(new MockMultipartFile("file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1}))
+                        .file(new MockMultipartFile("logo", "logo.png", MediaType.IMAGE_PNG_VALUE, pngOf(30, 30)))
+                        .param("titles", "First title\nSecond title"))
+                .andExpect(status().isOk());
+        verify(imageService, times(2)).generateThumbnail(
+                any(byte[].class), anyString(), argThat(o -> o != null && o.logo() != null));
+    }
+
+    private static byte[] pngOf(int width, int height) throws Exception {
+        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(img, "png", out);
+        return out.toByteArray();
     }
 
     private static Map<String, String> unzipText(byte[] zip) throws Exception {

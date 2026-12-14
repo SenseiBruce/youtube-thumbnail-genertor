@@ -4,6 +4,7 @@ import com.thumbnailgen.dto.EnhancePromptResponse;
 import com.thumbnailgen.dto.ThumbnailStyleResponse;
 import com.thumbnailgen.dto.TitleValidationResponse;
 import com.thumbnailgen.service.AIAssistantService;
+import com.thumbnailgen.service.ChannelLogo;
 import com.thumbnailgen.service.FitMode;
 import com.thumbnailgen.service.ImageService;
 import com.thumbnailgen.service.PromptEnhancerService;
@@ -57,14 +58,16 @@ public class ThumbnailController {
             @RequestParam(value = "format", required = false, defaultValue = "png") String format,
             @RequestParam(value = "cta", required = false) String cta,
             @RequestParam(value = "fit", required = false) String fit,
-            @RequestParam(value = "placement", required = false) String placement
+            @RequestParam(value = "placement", required = false) String placement,
+            @RequestParam(value = "logo", required = false) MultipartFile logo
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withFormat(ThumbnailFormat.parse(format))
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
-                .withPlacement(TextPlacement.resolvePlacement(placement));
+                .withPlacement(TextPlacement.resolvePlacement(placement))
+                .withLogo(readLogo(logo));
         if (enhancePrompt) {
             title = promptEnhancerService.enhance(title);
         }
@@ -79,12 +82,14 @@ public class ThumbnailController {
             @RequestParam("topic") @NotBlank String topic,
             @RequestParam(value = "format", required = false, defaultValue = "png") String format,
             @RequestParam(value = "fit", required = false) String fit,
-            @RequestParam(value = "placement", required = false) String placement
+            @RequestParam(value = "placement", required = false) String placement,
+            @RequestParam(value = "logo", required = false) MultipartFile logo
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withFormat(ThumbnailFormat.parse(format))
-                .withFit(FitMode.parse(fit));
+                .withFit(FitMode.parse(fit))
+                .withLogo(readLogo(logo));
         String placementOverride = TextPlacement.resolvePlacement(placement);
         byte[] imageBytes = file.getBytes();
         AIAssistantService.ThumbnailStyle aiStyle = aiAssistantService.suggestThumbnailStyle(topic, imageBytes);
@@ -136,13 +141,15 @@ public class ThumbnailController {
             @RequestParam(value = "count", required = false, defaultValue = "3") int count,
             @RequestParam(value = "cta", required = false) String cta,
             @RequestParam(value = "fit", required = false) String fit,
-            @RequestParam(value = "placement", required = false) String placement
+            @RequestParam(value = "placement", required = false) String placement,
+            @RequestParam(value = "logo", required = false) MultipartFile logo
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
-                .withPlacement(TextPlacement.resolvePlacement(placement));
+                .withPlacement(TextPlacement.resolvePlacement(placement))
+                .withLogo(readLogo(logo));
         List<String> titles;
         if (customTitles != null && !customTitles.isBlank()) {
             titles = PromptEnhancerService.parseCustomVariants(customTitles);
@@ -178,6 +185,13 @@ public class ThumbnailController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(format.getMediaType()))
                 .body(body);
+    }
+
+    private static ChannelLogo readLogo(MultipartFile logo) throws IOException {
+        if (logo == null || logo.isEmpty()) {
+            return null;
+        }
+        return ChannelLogo.read(logo.getBytes());
     }
 
     private static void requireNonEmptyUpload(MultipartFile file) {

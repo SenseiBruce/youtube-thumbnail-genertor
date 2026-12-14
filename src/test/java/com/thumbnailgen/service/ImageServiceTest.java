@@ -139,6 +139,49 @@ class ImageServiceTest {
         }
     }
 
+    @Test
+    void generateThumbnail_withLogo_stampsItInACornerButNotBottomRight() throws IOException {
+        byte[] inputPng = solidColorPng(1280, 720, Color.GRAY);
+        BufferedImage logoImage = new BufferedImage(100, 50, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = logoImage.createGraphics();
+        g.setColor(Color.RED);
+        g.fillRect(0, 0, 100, 50);
+        g.dispose();
+
+        byte[] output = imageService.generateThumbnail(inputPng, "TEST TITLE",
+                ThumbnailOptions.defaults().withLogo(ChannelLogo.of(logoImage)));
+
+        BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(output));
+        int m = ChannelLogo.MARGIN;
+        int stamped = 0;
+        for (int[] corner : new int[][]{{m, m}, {1280 - m - 100, m}, {m, 720 - m - 50}}) {
+            if (isReddish(decoded.getRGB(corner[0] + 50, corner[1] + 25))) {
+                stamped++;
+            }
+        }
+        assertEquals(1, stamped, "the logo should be in exactly one allowed corner");
+        assertTrue(!isReddish(decoded.getRGB(1280 - m - 50, 720 - m - 25)), "bottom-right stays clear");
+    }
+
+    @Test
+    void generateAIThumbnail_withLogoAsJpeg_returnsJpeg() throws IOException {
+        byte[] inputPng = solidColorPng(320, 180, Color.BLUE);
+        AIAssistantService.ThumbnailStyle style = new AIAssistantService.ThumbnailStyle(
+                "EPIC CLIP", "#FFFFFF", "#FFFF00", "Impact", "bottom");
+
+        byte[] output = imageService.generateAIThumbnail(inputPng, style, ThumbnailOptions.defaults()
+                .withFormat(ThumbnailFormat.JPEG)
+                .withLogo(ChannelLogo.of(new BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB))));
+
+        assertEquals((byte) 0xFF, output[0]);
+        assertEquals((byte) 0xD8, output[1]);
+    }
+
+    private static boolean isReddish(int rgb) {
+        Color c = new Color(rgb);
+        return c.getRed() > 180 && c.getGreen() < 80 && c.getBlue() < 80;
+    }
+
     private static byte[] solidColorPng(int width, int height, Color color) throws IOException {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
