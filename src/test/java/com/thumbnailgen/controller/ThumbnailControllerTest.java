@@ -410,6 +410,42 @@ class ThumbnailControllerTest {
     }
 
     @Test
+    void generateVariants_withJpegFormat_zipsJpegFiles() throws Exception {
+        ThumbnailOptions jpeg = ThumbnailOptions.defaults().withFormat(ThumbnailFormat.JPEG);
+        when(imageService.generateThumbnail(any(byte[].class), anyString(), eq(jpeg)))
+                .thenReturn(new byte[]{(byte) 0xFF, (byte) 0xD8});
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        byte[] zip = mockMvc.perform(multipart("/api/thumbnail/generate-variants")
+                        .file(file)
+                        .param("titles", "I QUIT MY JOB\nDAY ONE")
+                        .param("format", "jpeg"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        verify(imageService, times(2)).generateThumbnail(any(byte[].class), anyString(), eq(jpeg));
+        assertEquals(List.of("variant-1.jpg", "variant-2.jpg", "titles.txt"),
+                List.copyOf(unzipText(zip).keySet()));
+    }
+
+    @Test
+    void generateVariants_withUnknownFormat_returnsBadRequest() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate-variants")
+                        .file(file)
+                        .param("title", "cooking")
+                        .param("format", "gif"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("format must be png or jpeg"));
+
+        verify(imageService, never()).generateThumbnail(any(byte[].class), anyString(), any(ThumbnailOptions.class));
+    }
+
+    @Test
     void generateVariants_withoutTitleOrTitles_returnsBadRequest() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
