@@ -410,6 +410,61 @@ class ThumbnailControllerTest {
     }
 
     @Test
+    void generate_withPop_passesItThrough() throws Exception {
+        ThumbnailOptions popped = ThumbnailOptions.defaults().withPop(true);
+        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(popped)))
+                .thenReturn(new byte[]{(byte) 0x89, 0x50});
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(file)
+                        .param("title", "My Title")
+                        .param("pop", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(new byte[]{(byte) 0x89, 0x50}));
+    }
+
+    @Test
+    void aiGenerate_withPop_passesItThrough() throws Exception {
+        AIAssistantService.ThumbnailStyle style = new AIAssistantService.ThumbnailStyle(
+                "AI TITLE", "#FFFFFF", "#FFFF00", "Impact", "top");
+        when(aiAssistantService.suggestThumbnailStyle(eq("cooking"), any(byte[].class))).thenReturn(style);
+        when(imageService.generateAIThumbnail(any(byte[].class), any(AIAssistantService.ThumbnailStyle.class),
+                eq(ThumbnailOptions.defaults().withPop(true))))
+                .thenReturn(new byte[]{(byte) 0x89, 0x50});
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{9, 9, 9});
+
+        mockMvc.perform(multipart("/api/thumbnail/ai-generate")
+                        .file(file)
+                        .param("topic", "cooking")
+                        .param("pop", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(new byte[]{(byte) 0x89, 0x50}));
+    }
+
+    @Test
+    void generateVariants_withPop_appliesItToEveryVariant() throws Exception {
+        ThumbnailOptions popped = ThumbnailOptions.defaults().withPop(true);
+        when(imageService.generateThumbnail(any(byte[].class), anyString(), eq(popped)))
+                .thenReturn(new byte[]{(byte) 0x89, 0x50});
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate-variants")
+                        .file(file)
+                        .param("titles", "I QUIT MY JOB\nDAY ONE")
+                        .param("pop", "true"))
+                .andExpect(status().isOk());
+
+        verify(imageService, times(2)).generateThumbnail(any(byte[].class), anyString(), eq(popped));
+    }
+
+    @Test
     void generateVariants_withoutTitleOrTitles_returnsBadRequest() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});

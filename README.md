@@ -114,11 +114,11 @@ make docker-up
 | `GET` | `/api/canvas` | Output canvas size (`width`/`height`, 1280×720) |
 | `GET` | `/api/output-format` | Generated image format (`format`, `mediaType`; PNG) |
 | `GET` | `/api/defaults` | Canvas size, PNG output, recommended title max chars |
-| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`) |
+| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`, optional `pop`) |
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
-| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`) |
-| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 PNG variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `cta`, `fit`, `placement`) |
+| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`) |
+| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 PNG variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `cta`, `fit`, `placement`, `pop`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect check (`file`, 1280×720 / 16:9) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`) |
@@ -166,6 +166,15 @@ YouTube thumbnails are 16:9. When your upload has a different shape, `fit` decid
 ### A/B test variants with your own titles
 
 `/generate-variants` normally writes 2–5 hook titles from your `title`. To test titles you wrote yourself, for example in YouTube's Test & Compare, send `titles` instead, one title per line (2–5 titles, up to 100 characters each). You get one PNG per title, in the order you gave them, plus `titles.txt`.
+
+### Make the colours pop
+
+Phone shots and screen recordings often look flat next to other thumbnails in a feed. Add `pop=true` to `/generate`, `/ai-generate` or `/generate-variants` to make the photo's colours bolder and its contrast stronger before the title is drawn. Greys stay grey and the title, CTA and logo keep their own colours. It is off by default, so existing requests look the same.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F pop=true \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
 
 ### Title placement
 

@@ -59,7 +59,8 @@ public class ThumbnailController {
             @RequestParam(value = "cta", required = false) String cta,
             @RequestParam(value = "fit", required = false) String fit,
             @RequestParam(value = "placement", required = false) String placement,
-            @RequestParam(value = "logo", required = false) MultipartFile logo
+            @RequestParam(value = "logo", required = false) MultipartFile logo,
+            @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = ThumbnailOptions.defaults()
@@ -67,7 +68,8 @@ public class ThumbnailController {
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
                 .withPlacement(TextPlacement.resolvePlacement(placement))
-                .withLogo(readLogo(logo));
+                .withLogo(readLogo(logo))
+                .withPop(pop);
         if (enhancePrompt) {
             title = promptEnhancerService.enhance(title);
         }
@@ -83,13 +85,15 @@ public class ThumbnailController {
             @RequestParam(value = "format", required = false, defaultValue = "png") String format,
             @RequestParam(value = "fit", required = false) String fit,
             @RequestParam(value = "placement", required = false) String placement,
-            @RequestParam(value = "logo", required = false) MultipartFile logo
+            @RequestParam(value = "logo", required = false) MultipartFile logo,
+            @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withFormat(ThumbnailFormat.parse(format))
                 .withFit(FitMode.parse(fit))
-                .withLogo(readLogo(logo));
+                .withLogo(readLogo(logo))
+                .withPop(pop);
         String placementOverride = TextPlacement.resolvePlacement(placement);
         byte[] imageBytes = file.getBytes();
         AIAssistantService.ThumbnailStyle aiStyle = aiAssistantService.suggestThumbnailStyle(topic, imageBytes);
@@ -142,14 +146,16 @@ public class ThumbnailController {
             @RequestParam(value = "cta", required = false) String cta,
             @RequestParam(value = "fit", required = false) String fit,
             @RequestParam(value = "placement", required = false) String placement,
-            @RequestParam(value = "logo", required = false) MultipartFile logo
+            @RequestParam(value = "logo", required = false) MultipartFile logo,
+            @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
                 .withPlacement(TextPlacement.resolvePlacement(placement))
-                .withLogo(readLogo(logo));
+                .withLogo(readLogo(logo))
+                .withPop(pop);
         List<String> titles;
         if (customTitles != null && !customTitles.isBlank()) {
             titles = PromptEnhancerService.parseCustomVariants(customTitles);
