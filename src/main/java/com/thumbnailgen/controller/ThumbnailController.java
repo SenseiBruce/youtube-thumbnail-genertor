@@ -12,6 +12,7 @@ import com.thumbnailgen.service.TextPlacement;
 import com.thumbnailgen.service.ThumbnailFormat;
 import com.thumbnailgen.service.ThumbnailOptions;
 import com.thumbnailgen.service.ThumbnailTextRenderer;
+import com.thumbnailgen.service.TitleStyle;
 import com.thumbnailgen.service.TitleValidator;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -59,15 +60,15 @@ public class ThumbnailController {
             @RequestParam(value = "cta", required = false) String cta,
             @RequestParam(value = "fit", required = false) String fit,
             @RequestParam(value = "placement", required = false) String placement,
-            @RequestParam(value = "logo", required = false) MultipartFile logo
+            @RequestParam(value = "logo", required = false) MultipartFile logo,
+            @RequestParam(value = "style", required = false) String style
     ) throws IOException {
         requireNonEmptyUpload(file);
-        ThumbnailOptions options = ThumbnailOptions.defaults()
+        ThumbnailOptions options = withStyle(ThumbnailOptions.defaults()
                 .withFormat(ThumbnailFormat.parse(format))
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
-                .withPlacement(TextPlacement.resolvePlacement(placement))
-                .withLogo(readLogo(logo));
+                .withLogo(readLogo(logo)), style, placement);
         if (enhancePrompt) {
             title = promptEnhancerService.enhance(title);
         }
@@ -142,14 +143,14 @@ public class ThumbnailController {
             @RequestParam(value = "cta", required = false) String cta,
             @RequestParam(value = "fit", required = false) String fit,
             @RequestParam(value = "placement", required = false) String placement,
-            @RequestParam(value = "logo", required = false) MultipartFile logo
+            @RequestParam(value = "logo", required = false) MultipartFile logo,
+            @RequestParam(value = "style", required = false) String style
     ) throws IOException {
         requireNonEmptyUpload(file);
-        ThumbnailOptions options = ThumbnailOptions.defaults()
+        ThumbnailOptions options = withStyle(ThumbnailOptions.defaults()
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
-                .withPlacement(TextPlacement.resolvePlacement(placement))
-                .withLogo(readLogo(logo));
+                .withLogo(readLogo(logo)), style, placement);
         List<String> titles;
         if (customTitles != null && !customTitles.isBlank()) {
             titles = PromptEnhancerService.parseCustomVariants(customTitles);
@@ -185,6 +186,19 @@ public class ThumbnailController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(format.getMediaType()))
                 .body(body);
+    }
+
+    /**
+     * Applies the named style preset, if any, and the placement: one sent in the request wins,
+     * otherwise a preset's own placement is used, otherwise the title is placed automatically.
+     */
+    private static ThumbnailOptions withStyle(ThumbnailOptions options, String style, String placement) {
+        TitleStyle titleStyle = TitleStyle.resolve(style);
+        boolean placementSent = placement != null && !placement.isBlank();
+        String resolvedPlacement = !placementSent && titleStyle != null
+                ? titleStyle.placement()
+                : TextPlacement.resolvePlacement(placement);
+        return options.withStyle(titleStyle).withPlacement(resolvedPlacement);
     }
 
     private static ChannelLogo readLogo(MultipartFile logo) throws IOException {

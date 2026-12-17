@@ -114,11 +114,11 @@ make docker-up
 | `GET` | `/api/canvas` | Output canvas size (`width`/`height`, 1280×720) |
 | `GET` | `/api/output-format` | Generated image format (`format`, `mediaType`; PNG) |
 | `GET` | `/api/defaults` | Canvas size, PNG output, recommended title max chars |
-| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`) |
+| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`, optional `style`) |
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
 | `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`) |
-| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 PNG variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `cta`, `fit`, `placement`) |
+| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 PNG variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `cta`, `fit`, `placement`, `style`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect check (`file`, 1280×720 / 16:9) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`) |
@@ -170,6 +170,24 @@ YouTube thumbnails are 16:9. When your upload has a different shape, `fit` decid
 ### Title placement
 
 By default `/generate` and `/generate-variants` put the title in the calmest quarter of the image. Pass `placement` to choose instead: `top`, `bottom`, `left`, `right` or `center` (the same areas `GET /api/text-placements` describes), or `auto` for the default. The call-to-action then goes in a calm area clear of the title. On `/ai-generate`, `placement` overrides the spot the AI picked.
+
+### Style presets
+
+`GET /api/style-presets` lists named looks. Pass one as `style` to `/generate` or `/generate-variants` to use it instead of the automatic colours: the title is filled with the preset's `primaryColor`, outlined in its `accentColor`, set in its `font` (if that font is installed on the server; otherwise a bold system font is used) and placed at its `placement`.
+
+| `style` | Title | Placement |
+|---------|-------|-----------|
+| `bold-yellow` | yellow, dark outline | center |
+| `cinematic-red` | red, white outline | bottom |
+| `minimal-white` | white, dark outline | center |
+| `fun-cyan` | cyan, pink outline | top |
+
+A `placement` you send still wins over the preset's (`placement=auto` puts the title in the calmest area). Highlighted `*words*` switch to cyan when the preset's title is red, and to red when it is cyan, so they still stand out. Every variant in a `/generate-variants` pack gets the same style. An unknown `style` returns 400 and lists the valid ones.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F style=cinematic-red \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
 
 ### Channel logo
 

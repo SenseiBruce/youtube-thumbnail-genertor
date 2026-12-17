@@ -19,6 +19,17 @@ class ThumbnailOptionsTest {
         assertEquals(FitMode.CROP, options.fit());
         assertNull(options.placement());
         assertNull(options.logo());
+        assertNull(options.style());
+    }
+
+    @Test
+    void withStyle_keepsTheOtherFields() {
+        TitleStyle style = TitleStyle.resolve("bold-yellow");
+        ThumbnailOptions options = ThumbnailOptions.defaults().withPlacement("top").withStyle(style);
+        assertSame(style, options.style());
+        assertEquals("top", options.placement());
+        assertSame(style, options.withFormat(ThumbnailFormat.JPEG).withCta(null).withFit(FitMode.PAD)
+                .withPlacement("left").withLogo(null).style());
     }
 
     @Test
