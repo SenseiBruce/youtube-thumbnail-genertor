@@ -142,7 +142,7 @@ Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/gener
 
 ### Small-size preview
 
-Most viewers see a thumbnail far smaller than 1280×720. Send a finished thumbnail to `POST /api/thumbnail/preview` and you get back one PNG with it drawn at 360×202, 246×138 and 168×94, with rounded corners and a `12:34` video-length badge in the bottom-right corner, where YouTube puts one. It's a quick way to check that the title is still readable and that nothing important hides under the badge. Pass `theme=light` to see it on a white page; the default is dark.
+Most viewers see a thumbnail far smaller than 1280×720. Send a finished thumbnail to `POST /api/thumbnail/preview` and you get back one PNG with it drawn at 360×202, 246×138 and 168×94, with rounded corners and a `12:34` video-length badge in the bottom-right corner, where YouTube puts one. It's a quick way to check that the title is still readable and that nothing important hides under the badge. Pass `theme=light` to see it on a white page; the default is dark. Pass your video's length as `duration`, like `duration=8:15` or `duration=1:02:03`, to see the badge at its real width: an hour-long video's badge covers more of the corner than `12:34` does.
 
 ### Ready to upload
 

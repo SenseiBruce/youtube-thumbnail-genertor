@@ -56,13 +56,20 @@ public class ThumbnailPreviewService {
     static final int PADDING = 24;
     static final int LABEL_HEIGHT = 32;
     static final int CORNER_RADIUS = 8;
-    static final String BADGE_TEXT = "12:34";
     static final Color BADGE_COLOR = new Color(0, 0, 0, 204);
     static final int BADGE_MARGIN = 4;
     static final int BADGE_PAD_X = 4;
     static final int BADGE_PAD_Y = 2;
 
     public byte[] renderPreview(byte[] thumbnailBytes, PreviewTheme theme) throws IOException {
+        return renderPreview(thumbnailBytes, theme, VideoLength.DEFAULT);
+    }
+
+    /**
+     * Renders the preview sheet with {@code badgeText} (a video length such as {@code 1:02:03})
+     * on the corner badge.
+     */
+    public byte[] renderPreview(byte[] thumbnailBytes, PreviewTheme theme, String badgeText) throws IOException {
         if (thumbnailBytes == null || thumbnailBytes.length == 0) {
             throw new IllegalArgumentException("Uploaded file must not be empty");
         }
@@ -70,7 +77,7 @@ public class ThumbnailPreviewService {
         if (thumbnail == null) {
             throw new IllegalArgumentException("Uploaded file must be a readable image");
         }
-        BufferedImage sheet = renderSheet(thumbnail, theme);
+        BufferedImage sheet = renderSheet(thumbnail, theme, badgeText);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(sheet, "png", out);
         return out.toByteArray();
@@ -102,6 +109,10 @@ public class ThumbnailPreviewService {
     }
 
     static BufferedImage renderSheet(BufferedImage thumbnail, PreviewTheme theme) {
+        return renderSheet(thumbnail, theme, VideoLength.DEFAULT);
+    }
+
+    static BufferedImage renderSheet(BufferedImage thumbnail, PreviewTheme theme, String badgeText) {
         BufferedImage sheet = new BufferedImage(sheetWidth(), sheetHeight(), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = sheet.createGraphics();
         try {
@@ -112,7 +123,7 @@ public class ThumbnailPreviewService {
             for (int i = 0; i < SIZES.size(); i++) {
                 PreviewSize size = SIZES.get(i);
                 int x = xOf(i);
-                drawPreview(g, thumbnail, size, x, PADDING);
+                drawPreview(g, thumbnail, size, x, PADDING, badgeText);
                 drawLabel(g, size.getLabel(), theme, x, PADDING + size.getHeight());
             }
         } finally {
@@ -121,7 +132,8 @@ public class ThumbnailPreviewService {
         return sheet;
     }
 
-    private static void drawPreview(Graphics2D g, BufferedImage thumbnail, PreviewSize size, int x, int y) {
+    private static void drawPreview(
+            Graphics2D g, BufferedImage thumbnail, PreviewSize size, int x, int y, String badgeText) {
         BufferedImage scaled = Scalr.resize(thumbnail, Scalr.Method.ULTRA_QUALITY, Scalr.Mode.FIT_EXACT,
                 size.getWidth(), size.getHeight());
         BufferedImage rounded = new BufferedImage(size.getWidth(), size.getHeight(), BufferedImage.TYPE_INT_ARGB);
@@ -136,21 +148,21 @@ public class ThumbnailPreviewService {
             r.dispose();
         }
         g.drawImage(rounded, x, y, null);
-        drawLengthBadge(g, x, y, size);
+        drawLengthBadge(g, x, y, size, badgeText);
     }
 
-    private static void drawLengthBadge(Graphics2D g, int x, int y, PreviewSize size) {
+    private static void drawLengthBadge(Graphics2D g, int x, int y, PreviewSize size, String badgeText) {
         int fontSize = Math.max(9, size.getHeight() / 16);
         g.setFont(new Font("Arial", Font.BOLD, fontSize));
         FontMetrics fm = g.getFontMetrics();
-        int badgeWidth = fm.stringWidth(BADGE_TEXT) + BADGE_PAD_X * 2;
+        int badgeWidth = fm.stringWidth(badgeText) + BADGE_PAD_X * 2;
         int badgeHeight = fm.getAscent() + fm.getDescent() + BADGE_PAD_Y * 2;
         int badgeX = x + size.getWidth() - BADGE_MARGIN - badgeWidth;
         int badgeY = y + size.getHeight() - BADGE_MARGIN - badgeHeight;
         g.setColor(BADGE_COLOR);
         g.fillRoundRect(badgeX, badgeY, badgeWidth, badgeHeight, 4, 4);
         g.setColor(Color.WHITE);
-        g.drawString(BADGE_TEXT, badgeX + BADGE_PAD_X, badgeY + BADGE_PAD_Y + fm.getAscent());
+        g.drawString(badgeText, badgeX + BADGE_PAD_X, badgeY + BADGE_PAD_Y + fm.getAscent());
     }
 
     private static void drawLabel(Graphics2D g, String label, PreviewTheme theme, int x, int bottomOfImage) {
