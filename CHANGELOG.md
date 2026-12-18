@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `format=jpeg` on `POST /api/thumbnail/generate-variants` zips JPEG variants, each under YouTube's 2 MB limit, ready for Test & Compare
 - Words wrapped in asterisks in a `/generate` title, like `*JOB*`, are drawn in an accent colour
 - `POST /api/thumbnail/preview` shows a finished thumbnail at three small sizes with a video-length badge, on a dark or light page
 - `logo` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` stamps your channel logo in the clearest corner, never bottom-right where YouTube shows the video length
