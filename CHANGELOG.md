@@ -25,6 +25,7 @@ All notable changes to this project are documented in this file.
 - `POST /api/thumbnail/validate-title` advisory 100-character title check
 - `POST /api/thumbnail/enhance-prompt` returns original and hook-enhanced titles without generating an image
 - `POST /api/thumbnail/validate-image` advisory 1280×720 / 16:9 check
+- `POST /api/thumbnail/validate-image` also reports `fileSizeBytes` and warns when the file is over YouTube's 2 MB thumbnail limit
 - `GET /api/style-presets` returns named thumbnail palettes (colors, font, placement)
 - `GET /api/fonts` lists overlay font families used by the renderer and style presets
 - `GET /api/placements` lists overlay placement keys used by `TextPlacement`

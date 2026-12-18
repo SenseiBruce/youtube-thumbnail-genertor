@@ -120,7 +120,7 @@ make docker-up
 | `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`) |
 | `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 PNG variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `cta`, `fit`, `placement`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
-| `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect check (`file`, 1280×720 / 16:9) |
+| `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
@@ -134,6 +134,10 @@ Read-only settings the generator uses are also exposed as small `GET /api/...` e
 ### Output format
 
 Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/generate` or `/ai-generate` to get a JPEG instead: it is encoded at high quality and stepped down only as far as needed to stay under YouTube's 2 MB thumbnail limit, which a busy 1280×720 PNG can exceed.
+
+### Checking an image before upload
+
+`POST /api/thumbnail/validate-image` reports `width`, `height`, `aspectRatio` and `fileSizeBytes`, with a warning for each thing YouTube would object to: smaller than 1280×720, not 16:9, or a file over YouTube's 2 MB thumbnail limit. `ok` is `true` when there are no warnings. The check is advisory: it never changes the image.
 
 ### Small-size preview
 
