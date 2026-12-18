@@ -122,6 +122,7 @@ make docker-up
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect check (`file`, 1280×720 / 16:9) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`) |
+| `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
 
@@ -138,6 +139,14 @@ Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/gener
 ### Small-size preview
 
 Most viewers see a thumbnail far smaller than 1280×720. Send a finished thumbnail to `POST /api/thumbnail/preview` and you get back one PNG with it drawn at 360×202, 246×138 and 168×94, with rounded corners and a `12:34` video-length badge in the bottom-right corner, where YouTube puts one. It's a quick way to check that the title is still readable and that nothing important hides under the badge. Pass `theme=light` to see it on a white page; the default is dark.
+
+### Ready to upload
+
+Made your thumbnail somewhere else, like Canva or Photoshop, and YouTube says it's too big? Send it to `POST /api/thumbnail/youtube-ready` and you get back `thumbnail.jpg`: 1280×720 and under YouTube's 2 MB limit. Nothing is drawn on it. A 1280×720 upload isn't resized; other sizes are fitted with `fit` (see [Fitting your image](#fitting-your-image), `crop` by default). Transparent areas turn white, since JPEG has no transparency.
+
+```bash
+curl -F file=@my-design.png http://localhost:8080/api/thumbnail/youtube-ready -o thumbnail.jpg
+```
 
 ### Call-to-action text
 
