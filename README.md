@@ -118,7 +118,7 @@ make docker-up
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
 | `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`) |
-| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 PNG variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `cta`, `fit`, `placement`, `style`) |
+| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect check (`file`, 1280×720 / 16:9) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`) |
@@ -133,7 +133,7 @@ Read-only settings the generator uses are also exposed as small `GET /api/...` e
 
 ### Output format
 
-Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/generate` or `/ai-generate` to get a JPEG instead: it is encoded at high quality and stepped down only as far as needed to stay under YouTube's 2 MB thumbnail limit, which a busy 1280×720 PNG can exceed.
+Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/generate`, `/ai-generate` or `/generate-variants` to get a JPEG instead: it is encoded at high quality and stepped down only as far as needed to stay under YouTube's 2 MB thumbnail limit, which a busy 1280×720 PNG can exceed.
 
 ### Small-size preview
 
@@ -166,6 +166,8 @@ YouTube thumbnails are 16:9. When your upload has a different shape, `fit` decid
 ### A/B test variants with your own titles
 
 `/generate-variants` normally writes 2–5 hook titles from your `title`. To test titles you wrote yourself, for example in YouTube's Test & Compare, send `titles` instead, one title per line (2–5 titles, up to 100 characters each). You get one PNG per title, in the order you gave them, plus `titles.txt`.
+
+Test & Compare, like any custom thumbnail upload, turns away files over 2 MB, and a busy PNG can be bigger than that. Add `format=jpeg` to get `variant-1.jpg`, `variant-2.jpg` and so on instead, each kept under 2 MB.
 
 ### Title placement
 

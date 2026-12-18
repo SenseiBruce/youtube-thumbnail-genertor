@@ -140,6 +140,7 @@ public class ThumbnailController {
             @RequestParam(value = "title", required = false) String title,
             @RequestParam(value = "titles", required = false) String customTitles,
             @RequestParam(value = "count", required = false, defaultValue = "3") int count,
+            @RequestParam(value = "format", required = false, defaultValue = "png") String format,
             @RequestParam(value = "cta", required = false) String cta,
             @RequestParam(value = "fit", required = false) String fit,
             @RequestParam(value = "placement", required = false) String placement,
@@ -148,6 +149,7 @@ public class ThumbnailController {
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = withStyle(ThumbnailOptions.defaults()
+                .withFormat(ThumbnailFormat.parse(format))
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
                 .withLogo(readLogo(logo)), style, placement);
@@ -164,12 +166,13 @@ public class ThumbnailController {
             titles = promptEnhancerService.enhanceVariants(title, count);
         }
         byte[] imageBytes = file.getBytes();
+        String extension = options.format().getFileExtension();
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ZipOutputStream zos = new ZipOutputStream(baos)) {
             for (int i = 0; i < titles.size(); i++) {
-                byte[] png = imageService.generateThumbnail(imageBytes, titles.get(i), options);
-                zos.putNextEntry(new ZipEntry("variant-" + (i + 1) + ".png"));
-                zos.write(png);
+                byte[] image = imageService.generateThumbnail(imageBytes, titles.get(i), options);
+                zos.putNextEntry(new ZipEntry("variant-" + (i + 1) + "." + extension));
+                zos.write(image);
                 zos.closeEntry();
             }
             zos.putNextEntry(new ZipEntry("titles.txt"));
