@@ -114,14 +114,15 @@ make docker-up
 | `GET` | `/api/canvas` | Output canvas size (`width`/`height`, 1280×720) |
 | `GET` | `/api/output-format` | Generated image format (`format`, `mediaType`; PNG) |
 | `GET` | `/api/defaults` | Canvas size, PNG output, recommended title max chars |
-| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`) |
+| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`, optional `style`, optional `pop`) |
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
-| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`) |
-| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 PNG variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `cta`, `fit`, `placement`) |
+| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`) |
+| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `pop`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`) |
+| `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
 
@@ -133,7 +134,7 @@ Read-only settings the generator uses are also exposed as small `GET /api/...` e
 
 ### Output format
 
-Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/generate` or `/ai-generate` to get a JPEG instead: it is encoded at high quality and stepped down only as far as needed to stay under YouTube's 2 MB thumbnail limit, which a busy 1280×720 PNG can exceed.
+Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/generate`, `/ai-generate` or `/generate-variants` to get a JPEG instead: it is encoded at high quality and stepped down only as far as needed to stay under YouTube's 2 MB thumbnail limit, which a busy 1280×720 PNG can exceed.
 
 ### Checking an image before upload
 
@@ -142,6 +143,14 @@ Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/gener
 ### Small-size preview
 
 Most viewers see a thumbnail far smaller than 1280×720. Send a finished thumbnail to `POST /api/thumbnail/preview` and you get back one PNG with it drawn at 360×202, 246×138 and 168×94, with rounded corners and a `12:34` video-length badge in the bottom-right corner, where YouTube puts one. It's a quick way to check that the title is still readable and that nothing important hides under the badge. Pass `theme=light` to see it on a white page; the default is dark.
+
+### Ready to upload
+
+Made your thumbnail somewhere else, like Canva or Photoshop, and YouTube says it's too big? Send it to `POST /api/thumbnail/youtube-ready` and you get back `thumbnail.jpg`: 1280×720 and under YouTube's 2 MB limit. Nothing is drawn on it. A 1280×720 upload isn't resized; other sizes are fitted with `fit` (see [Fitting your image](#fitting-your-image), `crop` by default). Transparent areas turn white, since JPEG has no transparency.
+
+```bash
+curl -F file=@my-design.png http://localhost:8080/api/thumbnail/youtube-ready -o thumbnail.jpg
+```
 
 ### Call-to-action text
 
@@ -171,9 +180,38 @@ YouTube thumbnails are 16:9. When your upload has a different shape, `fit` decid
 
 `/generate-variants` normally writes 2–5 hook titles from your `title`. To test titles you wrote yourself, for example in YouTube's Test & Compare, send `titles` instead, one title per line (2–5 titles, up to 100 characters each). You get one PNG per title, in the order you gave them, plus `titles.txt`.
 
+Test & Compare, like any custom thumbnail upload, turns away files over 2 MB, and a busy PNG can be bigger than that. Add `format=jpeg` to get `variant-1.jpg`, `variant-2.jpg` and so on instead, each kept under 2 MB.
+
+### Make the colours pop
+
+Phone shots and screen recordings often look flat next to other thumbnails in a feed. Add `pop=true` to `/generate`, `/ai-generate` or `/generate-variants` to make the photo's colours bolder and its contrast stronger before the title is drawn. Greys stay grey and the title, CTA and logo keep their own colours. It is off by default, so existing requests look the same.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F pop=true \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
 ### Title placement
 
 By default `/generate` and `/generate-variants` put the title in the calmest quarter of the image. Pass `placement` to choose instead: `top`, `bottom`, `left`, `right` or `center` (the same areas `GET /api/text-placements` describes), or `auto` for the default. The call-to-action then goes in a calm area clear of the title. On `/ai-generate`, `placement` overrides the spot the AI picked.
+
+### Style presets
+
+`GET /api/style-presets` lists named looks. Pass one as `style` to `/generate` or `/generate-variants` to use it instead of the automatic colours: the title is filled with the preset's `primaryColor`, outlined in its `accentColor`, set in its `font` (if that font is installed on the server; otherwise a bold system font is used) and placed at its `placement`.
+
+| `style` | Title | Placement |
+|---------|-------|-----------|
+| `bold-yellow` | yellow, dark outline | center |
+| `cinematic-red` | red, white outline | bottom |
+| `minimal-white` | white, dark outline | center |
+| `fun-cyan` | cyan, pink outline | top |
+
+A `placement` you send still wins over the preset's (`placement=auto` puts the title in the calmest area). Highlighted `*words*` switch to cyan when the preset's title is red, and to red when it is cyan, so they still stand out. Every variant in a `/generate-variants` pack gets the same style. An unknown `style` returns 400 and lists the valid ones.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F style=cinematic-red \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
 
 ### Channel logo
 
