@@ -30,7 +30,7 @@ class ImageValidationControllerTest {
     void validateImage_returnsCheck() throws Exception {
         when(imageDimensionValidator.inspect(any()))
                 .thenReturn(new ImageDimensionValidator.ImageCheck(
-                        1280, 720, 16.0 / 9.0, true, List.of()));
+                        1280, 720, 16.0 / 9.0, 3, true, List.of()));
 
         MockMultipartFile file = new MockMultipartFile(
                 "file", "thumb.png", MediaType.IMAGE_PNG_VALUE, new byte[]{1, 2, 3});
@@ -39,6 +39,25 @@ class ImageValidationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.width").value(1280))
                 .andExpect(jsonPath("$.height").value(720))
+                .andExpect(jsonPath("$.fileSizeBytes").value(3))
                 .andExpect(jsonPath("$.ok").value(true));
+    }
+
+    @Test
+    void validateImage_reportsFileSizeWarning() throws Exception {
+        when(imageDimensionValidator.inspect(any()))
+                .thenReturn(new ImageDimensionValidator.ImageCheck(
+                        1280, 720, 16.0 / 9.0, 3_000_000L, false,
+                        List.of("File is 2.9 MB; YouTube rejects thumbnails over 2 MB, so save it as a JPEG")));
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "thumb.png", MediaType.IMAGE_PNG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/validate-image").file(file))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fileSizeBytes").value(3_000_000))
+                .andExpect(jsonPath("$.ok").value(false))
+                .andExpect(jsonPath("$.warnings[0]").value(
+                        "File is 2.9 MB; YouTube rejects thumbnails over 2 MB, so save it as a JPEG"));
     }
 }
