@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file.
 - Words wrapped in asterisks in a `/generate` title, like `*JOB*`, are drawn in an accent colour
 - `POST /api/thumbnail/preview` shows a finished thumbnail at three small sizes with a video-length badge, on a dark or light page
 - `logo` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` stamps your channel logo in the clearest corner, never bottom-right where YouTube shows the video length
+- `duration` on `POST /api/thumbnail/preview` (like `1:02:03`) prints your video's real length on the badge, so you see how much of the corner a long video's badge covers
 - `titles` on `POST /api/thumbnail/generate-variants` takes 2–5 of your own titles, one per line, instead of generated hooks
 - `placement` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` puts the title at `top`, `bottom`, `left`, `right` or `center` instead of the automatic spot
 - `fit` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` chooses how a non-16:9 upload fills the frame: `crop` (default), `pad` (blurred background) or `stretch`

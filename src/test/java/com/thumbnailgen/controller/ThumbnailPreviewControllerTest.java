@@ -17,6 +17,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ThumbnailPreviewController.class)
@@ -33,7 +34,7 @@ class ThumbnailPreviewControllerTest {
 
     @Test
     void preview_defaultsToDarkTheme() throws Exception {
-        when(previewService.renderPreview(any(), eq(PreviewTheme.DARK))).thenReturn(new byte[]{9, 8});
+        when(previewService.renderPreview(any(), eq(PreviewTheme.DARK), eq("12:34"))).thenReturn(new byte[]{9, 8});
 
         mockMvc.perform(multipart("/api/thumbnail/preview").file(file))
                 .andExpect(status().isOk())
@@ -44,11 +45,28 @@ class ThumbnailPreviewControllerTest {
 
     @Test
     void preview_passesLightTheme() throws Exception {
-        when(previewService.renderPreview(any(), eq(PreviewTheme.LIGHT))).thenReturn(new byte[]{7});
+        when(previewService.renderPreview(any(), eq(PreviewTheme.LIGHT), eq("12:34"))).thenReturn(new byte[]{7});
 
         mockMvc.perform(multipart("/api/thumbnail/preview").file(file).param("theme", "Light"))
                 .andExpect(status().isOk())
                 .andExpect(content().bytes(new byte[]{7}));
+    }
+
+    @Test
+    void preview_passesVideoLengthForBadge() throws Exception {
+        when(previewService.renderPreview(any(), eq(PreviewTheme.DARK), eq("1:02:03"))).thenReturn(new byte[]{5});
+
+        mockMvc.perform(multipart("/api/thumbnail/preview").file(file).param("duration", "01:02:03"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(new byte[]{5}));
+    }
+
+    @Test
+    void preview_badDurationIsBadRequest() throws Exception {
+        mockMvc.perform(multipart("/api/thumbnail/preview").file(file).param("duration", "90 minutes"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("duration must look like 9:59 or 1:02:03"));
+        verifyNoInteractions(previewService);
     }
 
     @Test

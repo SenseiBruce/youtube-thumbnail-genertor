@@ -63,6 +63,27 @@ class ThumbnailPreviewServiceTest {
     }
 
     @Test
+    void renderSheet_longVideoLengthMakesWiderBadge() {
+        BufferedImage white = solid(1280, 720, Color.WHITE);
+
+        int defaultWidth = badgeWidth(ThumbnailPreviewService.renderSheet(white, PreviewTheme.DARK));
+        int hourLongWidth = badgeWidth(ThumbnailPreviewService.renderSheet(white, PreviewTheme.DARK, "1:02:03"));
+
+        assertTrue(defaultWidth > 10, "default badge should be drawn, width " + defaultWidth);
+        assertTrue(hourLongWidth > defaultWidth + 5,
+                "1:02:03 badge (" + hourLongWidth + "px) should be wider than 12:34 (" + defaultWidth + "px)");
+    }
+
+    @Test
+    void renderPreview_withVideoLengthReturnsSameSizeSheet() throws IOException {
+        byte[] png = service.renderPreview(solidPng(1280, 720, Color.RED), PreviewTheme.LIGHT, "0:45");
+
+        BufferedImage sheet = ImageIO.read(new ByteArrayInputStream(png));
+        assertEquals(ThumbnailPreviewService.sheetWidth(), sheet.getWidth());
+        assertEquals(ThumbnailPreviewService.sheetHeight(), sheet.getHeight());
+    }
+
+    @Test
     void renderSheet_roundsThumbnailCorners() {
         BufferedImage sheet = ThumbnailPreviewService.renderSheet(solid(1280, 720, Color.WHITE), PreviewTheme.DARK);
 
@@ -81,6 +102,21 @@ class ThumbnailPreviewServiceTest {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> service.renderPreview(new byte[]{1, 2, 3}, PreviewTheme.DARK));
         assertEquals("Uploaded file must be a readable image", ex.getMessage());
+    }
+
+    /** Dark pixels running left from the right edge of the large preview, along the badge's bottom padding. */
+    private static int badgeWidth(BufferedImage sheet) {
+        ThumbnailPreviewService.PreviewSize large = ThumbnailPreviewService.SIZES.get(0);
+        int right = ThumbnailPreviewService.xOf(0) + large.getWidth() - ThumbnailPreviewService.BADGE_MARGIN - 3;
+        int y = ThumbnailPreviewService.PADDING + large.getHeight() - ThumbnailPreviewService.BADGE_MARGIN - 2;
+        int width = 0;
+        for (int x = right; x > ThumbnailPreviewService.xOf(0); x--) {
+            if (new Color(sheet.getRGB(x, y)).getRed() >= 100) {
+                break;
+            }
+            width++;
+        }
+        return width;
     }
 
     private static BufferedImage solid(int w, int h, Color color) {
