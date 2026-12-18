@@ -52,6 +52,34 @@ class ImageServiceTest {
     }
 
     @Test
+    void generateThumbnail_withPop_makesTheBackgroundBolder() throws IOException {
+        byte[] photo = solidColorPng(640, 360, new Color(150, 110, 90));
+
+        BufferedImage plain = ImageIO.read(new ByteArrayInputStream(imageService.generateThumbnail(
+                photo, "HI", ThumbnailOptions.defaults().withCta(null).withPlacement("top"))));
+        BufferedImage popped = ImageIO.read(new ByteArrayInputStream(imageService.generateThumbnail(
+                photo, "HI", ThumbnailOptions.defaults().withCta(null).withPlacement("top").withPop(true))));
+
+        Color plainCorner = new Color(plain.getRGB(20, 700));
+        Color poppedCorner = new Color(popped.getRGB(20, 700));
+        assertTrue(poppedCorner.getRed() - poppedCorner.getBlue() > plainCorner.getRed() - plainCorner.getBlue(),
+                "expected a bolder colour with pop: " + plainCorner + " vs " + poppedCorner);
+    }
+
+    @Test
+    void generateAIThumbnail_withPop_returnsYoutubeSizedPng() throws IOException {
+        byte[] photo = solidColorPng(320, 180, Color.BLUE);
+        AIAssistantService.ThumbnailStyle style = new AIAssistantService.ThumbnailStyle(
+                "EPIC CLIP", "#FFFFFF", "#FFFF00", "Impact", "bottom");
+
+        BufferedImage out = ImageIO.read(new ByteArrayInputStream(
+                imageService.generateAIThumbnail(photo, style, ThumbnailOptions.defaults().withPop(true))));
+
+        assertEquals(1280, out.getWidth());
+        assertEquals(720, out.getHeight());
+    }
+
+    @Test
     void generateThumbnail_fromInMemoryImage_returnsDecodablePng() throws IOException {
         byte[] inputPng = solidColorPng(640, 360, Color.DARK_GRAY);
 

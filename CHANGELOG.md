@@ -5,8 +5,12 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `pop=true` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` makes the photo's colours bolder and its contrast stronger before the title is drawn
+- `style` on `POST /api/thumbnail/generate` and `/generate-variants` applies a preset from `GET /api/style-presets` (title colour, outline, font and placement)
+- `format=jpeg` on `POST /api/thumbnail/generate-variants` zips JPEG variants, each under YouTube's 2 MB limit, ready for Test & Compare
 - Words wrapped in asterisks in a `/generate` title, like `*JOB*`, are drawn in an accent colour
 - `POST /api/thumbnail/preview` shows a finished thumbnail at three small sizes with a video-length badge, on a dark or light page
+- `POST /api/thumbnail/youtube-ready` turns a thumbnail made anywhere into a 1280×720 JPEG under YouTube's 2 MB limit
 - `logo` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` stamps your channel logo in the clearest corner, never bottom-right where YouTube shows the video length
 - `duration` on `POST /api/thumbnail/preview` (like `1:02:03`) prints your video's real length on the badge, so you see how much of the corner a long video's badge covers
 - `titles` on `POST /api/thumbnail/generate-variants` takes 2–5 of your own titles, one per line, instead of generated hooks
@@ -26,6 +30,7 @@ All notable changes to this project are documented in this file.
 - `POST /api/thumbnail/validate-title` advisory 100-character title check
 - `POST /api/thumbnail/enhance-prompt` returns original and hook-enhanced titles without generating an image
 - `POST /api/thumbnail/validate-image` advisory 1280×720 / 16:9 check
+- `POST /api/thumbnail/validate-image` also reports `fileSizeBytes` and warns when the file is over YouTube's 2 MB thumbnail limit
 - `GET /api/style-presets` returns named thumbnail palettes (colors, font, placement)
 - `GET /api/fonts` lists overlay font families used by the renderer and style presets
 - `GET /api/placements` lists overlay placement keys used by `TextPlacement`
