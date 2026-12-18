@@ -37,7 +37,8 @@ public class ImageService {
     public byte[] generateThumbnail(byte[] imageBytes, String title, ThumbnailOptions options) throws IOException {
         BufferedImage src = readImage(imageBytes);
         BufferedImage enhanced = prepareBackground(src, options);
-        BufferedImage finalImage = textRenderer.drawSmartTitle(enhanced, title, options.cta(), options.placement());
+        BufferedImage finalImage = textRenderer.drawSmartTitle(
+                enhanced, title, options.cta(), options.placement(), options.style());
         return ThumbnailEncoder.encode(withLogo(enhanced, finalImage, options), options.format());
     }
 
