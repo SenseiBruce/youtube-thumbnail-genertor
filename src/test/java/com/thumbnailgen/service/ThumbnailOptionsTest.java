@@ -5,9 +5,11 @@ import org.junit.jupiter.api.Test;
 import java.awt.image.BufferedImage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThumbnailOptionsTest {
 
@@ -20,6 +22,17 @@ class ThumbnailOptionsTest {
         assertNull(options.placement());
         assertNull(options.logo());
         assertNull(options.style());
+        assertFalse(options.pop());
+    }
+
+    @Test
+    void withPop_keepsTheOtherFields() {
+        ThumbnailOptions options = ThumbnailOptions.defaults().withPlacement("top").withPop(true);
+        assertTrue(options.pop());
+        assertEquals("top", options.placement());
+        assertTrue(options.withFormat(ThumbnailFormat.JPEG).withCta(null).withFit(FitMode.PAD)
+                .withPlacement("left").withLogo(null).pop());
+        assertFalse(options.withPop(false).pop());
     }
 
     @Test
@@ -30,6 +43,8 @@ class ThumbnailOptionsTest {
         assertEquals("top", options.placement());
         assertSame(style, options.withFormat(ThumbnailFormat.JPEG).withCta(null).withFit(FitMode.PAD)
                 .withPlacement("left").withLogo(null).style());
+        assertSame(style, options.withPop(true).style());
+        assertTrue(options.withPop(true).withStyle(null).pop());
     }
 
     @Test
