@@ -44,6 +44,8 @@ public class ThumbnailTextRenderer {
     public static final Color HIGHLIGHT_COLOR = new Color(255, 59, 48);
     /** Highlight fill used instead when the title sits on a mostly red background. */
     public static final Color HIGHLIGHT_ON_RED = new Color(0, 200, 255);
+    /** How far (RGB distance) a highlight colour must be from a preset's title fill to stand out. */
+    static final double MIN_HIGHLIGHT_DISTANCE = 120;
 
     public BufferedImage drawSmartTitle(BufferedImage img, String title) {
         return drawSmartTitle(img, title, defaultCta());
@@ -61,6 +63,15 @@ public class ThumbnailTextRenderer {
      * quarter of the image when it is null, and the CTA, if any, in a calm area away from it.
      */
     public BufferedImage drawSmartTitle(BufferedImage img, String title, String cta, String placement) {
+        return drawSmartTitle(img, title, cta, placement, null);
+    }
+
+    /**
+     * Like {@link #drawSmartTitle(BufferedImage, String, String, String)}, with the title's
+     * colours and font taken from {@code style}, or chosen from the background when it is null.
+     */
+    public BufferedImage drawSmartTitle(BufferedImage img, String title, String cta, String placement,
+                                        TitleStyle style) {
         Canvas canvas = prepareCanvas(img);
         Rectangle safeZone = TextPlacement.safeZone(canvas.width, canvas.height);
         List<Rectangle> calmestFirst = rankRegionsByCalm(img, safeZone);
@@ -72,11 +83,11 @@ public class ThumbnailTextRenderer {
             drawGradientOverlay(canvas.graphics, mainArea);
         }
 
-        drawYouTubeText(canvas.graphics, img, title, mainArea, true);
+        drawYouTubeText(canvas.graphics, img, title, mainArea, true, style);
 
         Rectangle ctaArea = ctaAreaAwayFrom(mainArea, calmestFirst);
         if (cta != null && ctaArea != null) {
-            drawYouTubeText(canvas.graphics, img, cta, ctaArea, false);
+            drawYouTubeText(canvas.graphics, img, cta, ctaArea, false, null);
         }
 
         return canvas.finish();
@@ -204,7 +215,7 @@ public class ThumbnailTextRenderer {
     }
 
     private void drawYouTubeText(Graphics2D g, BufferedImage img, String rawText, Rectangle area,
-                                 boolean isMainTitle) {
+                                 boolean isMainTitle, TitleStyle style) {
         TitleHighlight highlight = isMainTitle ? TitleHighlight.parse(rawText) : TitleHighlight.none(rawText);
         String text = highlight.plainText();
         int h = img.getHeight();
@@ -214,7 +225,8 @@ public class ThumbnailTextRenderer {
                 ? Math.max(120, Math.min(w / 6, h / 4))
                 : Math.max(60, Math.min(w / 12, h / 8));
 
-        String fontName = isMainTitle ? TITLE_FONT : CTA_FONT;
+        String titleFont = style != null ? style.font() : TITLE_FONT;
+        String fontName = isMainTitle ? titleFont : CTA_FONT;
         Font font = new Font(fontName, Font.BOLD, fontSize);
         g.setFont(font);
 
@@ -247,8 +259,12 @@ public class ThumbnailTextRenderer {
         int firstBaseline = area.y
                 + (area.height - (lines.size() - 1) * lineHeight + fm.getAscent() - fm.getDescent()) / 2;
 
-        ColorScheme colors = getYouTubeColors(img, area, isMainTitle);
-        Color accent = highlight.hasHighlights() ? highlightColorFor(averageColorInArea(img, area)) : null;
+        ColorScheme colors = style != null
+                ? new ColorScheme(style.fill(), style.fill(), style.outline())
+                : getYouTubeColors(img, area, isMainTitle);
+        Color accent = highlight.hasHighlights()
+                ? highlightColorFor(averageColorInArea(img, area), style == null ? null : style.fill())
+                : null;
         int firstWord = 0;
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
@@ -291,6 +307,25 @@ public class ThumbnailTextRenderer {
         boolean reddish = background.getRed() > background.getGreen() + 60
                 && background.getRed() > background.getBlue() + 60;
         return reddish ? HIGHLIGHT_ON_RED : HIGHLIGHT_COLOR;
+    }
+
+    /**
+     * Like {@link #highlightColorFor(Color)}, but switches between red and cyan when the pick
+     * is too close to the title's own {@code fill} to stand out from the other words.
+     */
+    static Color highlightColorFor(Color background, Color fill) {
+        Color pick = highlightColorFor(background);
+        if (fill != null && colorDistance(pick, fill) < MIN_HIGHLIGHT_DISTANCE) {
+            return pick.equals(HIGHLIGHT_COLOR) ? HIGHLIGHT_ON_RED : HIGHLIGHT_COLOR;
+        }
+        return pick;
+    }
+
+    private static double colorDistance(Color a, Color b) {
+        int dr = a.getRed() - b.getRed();
+        int dg = a.getGreen() - b.getGreen();
+        int db = a.getBlue() - b.getBlue();
+        return Math.sqrt(dr * dr + dg * dg + db * db);
     }
 
     private void drawStyledLine(Graphics2D g, String text, int x, int y, ColorScheme colors, boolean isMainTitle) {

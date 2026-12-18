@@ -6,6 +6,7 @@ import com.thumbnailgen.service.ImageService;
 import com.thumbnailgen.service.PromptEnhancerService;
 import com.thumbnailgen.service.ThumbnailFormat;
 import com.thumbnailgen.service.ThumbnailOptions;
+import com.thumbnailgen.service.TitleStyle;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -443,6 +444,89 @@ class ThumbnailControllerTest {
                 .andExpect(jsonPath("$.message").value("format must be png or jpeg"));
 
         verify(imageService, never()).generateThumbnail(any(byte[].class), anyString(), any(ThumbnailOptions.class));
+    }
+
+    @Test
+    void generate_withStyle_usesPresetColoursAndPlacement() throws Exception {
+        ThumbnailOptions styled = ThumbnailOptions.defaults()
+                .withStyle(TitleStyle.resolve("cinematic-red"))
+                .withPlacement("bottom");
+        when(imageService.generateThumbnail(any(byte[].class), eq("My Title"), eq(styled)))
+                .thenReturn(new byte[]{(byte) 0x89, 0x50});
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(file)
+                        .param("title", "My Title")
+                        .param("style", "cinematic-red"))
+                .andExpect(status().isOk());
+
+        verify(imageService).generateThumbnail(any(byte[].class), eq("My Title"), eq(styled));
+    }
+
+    @Test
+    void generate_withStyleAndPlacement_placementWins() throws Exception {
+        TitleStyle style = TitleStyle.resolve("cinematic-red");
+        when(imageService.generateThumbnail(any(byte[].class), anyString(), any(ThumbnailOptions.class)))
+                .thenReturn(new byte[]{(byte) 0x89, 0x50});
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(file)
+                        .param("title", "My Title")
+                        .param("style", "cinematic-red")
+                        .param("placement", "top"))
+                .andExpect(status().isOk());
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(file)
+                        .param("title", "My Title")
+                        .param("style", "cinematic-red")
+                        .param("placement", "auto"))
+                .andExpect(status().isOk());
+
+        verify(imageService).generateThumbnail(any(byte[].class), eq("My Title"),
+                eq(ThumbnailOptions.defaults().withStyle(style).withPlacement("top")));
+        verify(imageService).generateThumbnail(any(byte[].class), eq("My Title"),
+                eq(ThumbnailOptions.defaults().withStyle(style)));
+    }
+
+    @Test
+    void generate_withUnknownStyle_returnsBadRequest() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate")
+                        .file(file)
+                        .param("title", "My Title")
+                        .param("style", "neon"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("style must be one of bold-yellow, cinematic-red, minimal-white, fun-cyan"));
+
+        verify(imageService, never()).generateThumbnail(any(byte[].class), anyString(), any(ThumbnailOptions.class));
+    }
+
+    @Test
+    void generateVariants_withStyle_appliesItToEveryVariant() throws Exception {
+        ThumbnailOptions styled = ThumbnailOptions.defaults()
+                .withStyle(TitleStyle.resolve("fun-cyan"))
+                .withPlacement("top");
+        when(imageService.generateThumbnail(any(byte[].class), anyString(), eq(styled)))
+                .thenReturn(new byte[]{(byte) 0x89, 0x50});
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/thumbnail/generate-variants")
+                        .file(file)
+                        .param("titles", "I QUIT MY JOB\nDAY ONE")
+                        .param("style", "fun-cyan"))
+                .andExpect(status().isOk());
+
+        verify(imageService, times(2)).generateThumbnail(any(byte[].class), anyString(), eq(styled));
     }
 
     @Test
