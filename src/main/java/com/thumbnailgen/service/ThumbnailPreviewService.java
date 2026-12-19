@@ -18,7 +18,8 @@ import java.util.List;
 
 /**
  * Draws a finished thumbnail at the small sizes viewers actually see it, side by side,
- * with a video-length badge in the corner where YouTube puts one.
+ * with a video-length badge in the corner where YouTube puts one and, when given, the
+ * video title and channel name under each one, the way the feed shows them.
  */
 @Service
 public class ThumbnailPreviewService {
@@ -60,6 +61,12 @@ public class ThumbnailPreviewService {
     static final int BADGE_MARGIN = 4;
     static final int BADGE_PAD_X = 4;
     static final int BADGE_PAD_Y = 2;
+    /** Gap between a thumbnail and the caption under it. */
+    static final int CAPTION_GAP = 10;
+    /** Room under each thumbnail for a caption: two title lines and a channel line at the largest size. */
+    static final int CAPTION_HEIGHT = 76;
+    /** Most lines a video title takes under a thumbnail before it is cut with an ellipsis. */
+    static final int MAX_CAPTION_TITLE_LINES = 2;
 
     public byte[] renderPreview(byte[] thumbnailBytes, PreviewTheme theme) throws IOException {
         return renderPreview(thumbnailBytes, theme, VideoLength.DEFAULT);
@@ -70,6 +77,15 @@ public class ThumbnailPreviewService {
      * on the corner badge.
      */
     public byte[] renderPreview(byte[] thumbnailBytes, PreviewTheme theme, String badgeText) throws IOException {
+        return renderPreview(thumbnailBytes, theme, badgeText, FeedCaption.NONE);
+    }
+
+    /**
+     * Renders the preview sheet with {@code badgeText} on the corner badge and {@code caption}
+     * (video title and channel name) printed under each thumbnail.
+     */
+    public byte[] renderPreview(byte[] thumbnailBytes, PreviewTheme theme, String badgeText, FeedCaption caption)
+            throws IOException {
         if (thumbnailBytes == null || thumbnailBytes.length == 0) {
             throw new IllegalArgumentException("Uploaded file must not be empty");
         }
@@ -77,7 +93,7 @@ public class ThumbnailPreviewService {
         if (thumbnail == null) {
             throw new IllegalArgumentException("Uploaded file must be a readable image");
         }
-        BufferedImage sheet = renderSheet(thumbnail, theme, badgeText);
+        BufferedImage sheet = renderSheet(thumbnail, theme, badgeText, caption);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(sheet, "png", out);
         return out.toByteArray();
@@ -92,11 +108,24 @@ public class ThumbnailPreviewService {
     }
 
     static int sheetHeight() {
+        return sheetHeight(FeedCaption.NONE);
+    }
+
+    /** Sheet height, with room under every thumbnail for {@code caption} when it is not empty. */
+    static int sheetHeight(FeedCaption caption) {
+        return PADDING + tallest() + captionHeight(caption) + LABEL_HEIGHT + PADDING;
+    }
+
+    private static int tallest() {
         int tallest = 0;
         for (PreviewSize size : SIZES) {
             tallest = Math.max(tallest, size.getHeight());
         }
-        return PADDING + tallest + LABEL_HEIGHT + PADDING;
+        return tallest;
+    }
+
+    private static int captionHeight(FeedCaption caption) {
+        return caption.isEmpty() ? 0 : CAPTION_HEIGHT;
     }
 
     /** Left edge of each preview, in the order of {@link #SIZES}. */
@@ -113,7 +142,12 @@ public class ThumbnailPreviewService {
     }
 
     static BufferedImage renderSheet(BufferedImage thumbnail, PreviewTheme theme, String badgeText) {
-        BufferedImage sheet = new BufferedImage(sheetWidth(), sheetHeight(), BufferedImage.TYPE_INT_RGB);
+        return renderSheet(thumbnail, theme, badgeText, FeedCaption.NONE);
+    }
+
+    static BufferedImage renderSheet(
+            BufferedImage thumbnail, PreviewTheme theme, String badgeText, FeedCaption caption) {
+        BufferedImage sheet = new BufferedImage(sheetWidth(), sheetHeight(caption), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = sheet.createGraphics();
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -124,7 +158,10 @@ public class ThumbnailPreviewService {
                 PreviewSize size = SIZES.get(i);
                 int x = xOf(i);
                 drawPreview(g, thumbnail, size, x, PADDING, badgeText);
-                drawLabel(g, size.getLabel(), theme, x, PADDING + size.getHeight());
+                if (!caption.isEmpty()) {
+                    drawCaption(g, caption, theme, size, x, PADDING + size.getHeight() + CAPTION_GAP);
+                }
+                drawLabel(g, size.getLabel(), theme, x, PADDING + size.getHeight() + captionHeight(caption));
             }
         } finally {
             g.dispose();
@@ -163,6 +200,45 @@ public class ThumbnailPreviewService {
         g.fillRoundRect(badgeX, badgeY, badgeWidth, badgeHeight, 4, 4);
         g.setColor(Color.WHITE);
         g.drawString(badgeText, badgeX + BADGE_PAD_X, badgeY + BADGE_PAD_Y + fm.getAscent());
+    }
+
+    /** Title font size under a thumbnail of this width; bigger thumbnails get bigger text, as in the feed. */
+    static int captionFontSize(PreviewSize size) {
+        if (size.getWidth() >= 300) {
+            return 16;
+        }
+        return size.getWidth() >= 200 ? 14 : 12;
+    }
+
+    /**
+     * The video title on up to {@link #MAX_CAPTION_TITLE_LINES} lines no wider than the thumbnail,
+     * cut with an ellipsis when longer, then the channel name on one line in muted text.
+     */
+    private static void drawCaption(
+            Graphics2D g, FeedCaption caption, PreviewTheme theme, PreviewSize size, int x, int top) {
+        int fontSize = captionFontSize(size);
+        int y = top;
+        if (caption.videoTitle() != null) {
+            g.setFont(new Font("Arial", Font.BOLD, fontSize));
+            FontMetrics fm = g.getFontMetrics();
+            g.setColor(theme.getText());
+            for (String line : captionTitleLines(caption.videoTitle(), size.getWidth(), fm)) {
+                g.drawString(line, x, y + fm.getAscent());
+                y += fm.getHeight();
+            }
+            y += 2;
+        }
+        if (caption.channel() != null) {
+            g.setFont(new Font("Arial", Font.PLAIN, fontSize - 2));
+            FontMetrics fm = g.getFontMetrics();
+            g.setColor(theme.getMutedText());
+            g.drawString(TitleLayout.shortenToWidth(caption.channel(), size.getWidth(), fm::stringWidth),
+                    x, y + fm.getAscent());
+        }
+    }
+
+    static List<String> captionTitleLines(String videoTitle, int maxWidth, FontMetrics fm) {
+        return TitleLayout.fitWithEllipsis(videoTitle, MAX_CAPTION_TITLE_LINES, maxWidth, fm::stringWidth);
     }
 
     private static void drawLabel(Graphics2D g, String label, PreviewTheme theme, int x, int bottomOfImage) {
