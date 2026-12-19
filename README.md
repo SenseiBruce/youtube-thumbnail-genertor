@@ -121,7 +121,7 @@ make docker-up
 | `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `pop`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
-| `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`) |
+| `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
@@ -143,6 +143,13 @@ Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/gener
 ### Small-size preview
 
 Most viewers see a thumbnail far smaller than 1280×720. Send a finished thumbnail to `POST /api/thumbnail/preview` and you get back one PNG with it drawn at 360×202, 246×138 and 168×94, with rounded corners and a `12:34` video-length badge in the bottom-right corner, where YouTube puts one. It's a quick way to check that the title is still readable and that nothing important hides under the badge. Pass `theme=light` to see it on a white page; the default is dark. Pass your video's length as `duration`, like `duration=8:15` or `duration=1:02:03`, to see the badge at its real width: an hour-long video's badge covers more of the corner than `12:34` does.
+
+A thumbnail is never seen alone: in the feed the video title sits right under it. Pass `videoTitle` (up to 100 characters, YouTube's limit) and `channel` to print them under each size the way the feed does, the title in bold on up to two lines and cut with `...` when longer, the channel name under it in grey. It shows whether the title and the thumbnail repeat each other, and how much of a long title survives at each size. Either one can be sent on its own.
+
+```bash
+curl -F file=@thumbnail.png -F videoTitle="I tried every budget phone for a month" -F channel="My Channel" \
+  http://localhost:8080/api/thumbnail/preview -o preview.png
+```
 
 ### Ready to upload
 
