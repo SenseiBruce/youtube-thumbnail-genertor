@@ -3,6 +3,7 @@ package com.thumbnailgen.service;
 import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -113,5 +114,37 @@ class TitleStyleTest {
                     () -> TitleStyle.parseHex(bad, "outline"));
             assertEquals("outline must be a hex colour like #FFD700", ex.getMessage());
         }
+    }
+
+    @Test
+    void resolveAll_keepsTheOrderGivenAndAcceptsCommasOrNewLines() {
+        List<TitleStyle> styles = TitleStyle.resolveAll(" Cinematic-Red , bold-yellow\nfun-cyan,");
+
+        assertEquals(List.of("cinematic-red", "bold-yellow", "fun-cyan"),
+                styles.stream().map(TitleStyle::presetId).toList());
+        assertEquals("bottom", styles.get(0).placement());
+    }
+
+    @Test
+    void resolveAll_needsTwoToFivePresets() {
+        for (String requested : new String[]{null, "", "bold-yellow", "bold-yellow, ,"}) {
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> TitleStyle.resolveAll(requested));
+            assertEquals("styles must list 2 to 5 presets, separated by commas", ex.getMessage());
+        }
+    }
+
+    @Test
+    void resolveAll_rejectsARepeatedPreset() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> TitleStyle.resolveAll("bold-yellow,fun-cyan,BOLD-YELLOW"));
+        assertEquals("styles must not repeat a preset: bold-yellow", ex.getMessage());
+    }
+
+    @Test
+    void resolveAll_unknownPresetNamesTheValidOnes() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> TitleStyle.resolveAll("bold-yellow,neon"));
+        assertEquals("style must be one of bold-yellow, cinematic-red, minimal-white, fun-cyan", ex.getMessage());
     }
 }

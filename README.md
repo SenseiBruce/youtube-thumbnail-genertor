@@ -118,7 +118,7 @@ make docker-up
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
 | `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`) |
-| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`) |
+| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line, or `title` with `styles` to try one title in 2–5 looks; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`) |
@@ -222,6 +222,17 @@ If you send only `color`, the outline is black or white, whichever stands out ag
 ```bash
 curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F color=#FFD700 -F outline=#000000 \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### A/B test looks instead of titles
+
+Not sure which look works? Send one `title` and a list of presets as `styles` to `/generate-variants`, like `styles=bold-yellow,cinematic-red,fun-cyan`: you get one thumbnail per preset, in the order you listed them, all with the same title, ready for Test & Compare. List 2–5 presets, separated by commas, without repeats. The title is used exactly as you wrote it, so `*highlighted*` words work, and the zip has a `styles.txt` naming the preset of each `variant-N` file next to `titles.txt`.
+
+A `placement` you send applies to every variant; otherwise each preset uses its own. `format`, `cta`, `fit`, `logo` and `pop` work as usual. `styles` can't be combined with `titles`, `style`, `color` or `outline`.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F styles=bold-yellow,cinematic-red,fun-cyan -F format=jpeg \
+  http://localhost:8080/api/thumbnail/generate-variants -o looks.zip
 ```
 
 ### Channel logo

@@ -3,6 +3,8 @@ package com.thumbnailgen.service;
 import com.thumbnailgen.dto.StylePreset;
 
 import java.awt.Color;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -98,5 +100,34 @@ public record TitleStyle(String presetId, Color fill, Color outline, String font
     static Color contrastingOutline(Color fill) {
         double brightness = (fill.getRed() * 0.299 + fill.getGreen() * 0.587 + fill.getBlue() * 0.114) / 255.0;
         return brightness > 0.5 ? Color.BLACK : Color.WHITE;
+    }
+
+    /**
+     * Turns a request's {@code styles} value, preset ids separated by commas or new lines, into one
+     * style per preset in the order given. There must be {@value PromptEnhancerService#MIN_VARIANT_COUNT}
+     * to {@value PromptEnhancerService#MAX_VARIANT_COUNT} presets, none repeated.
+     */
+    public static List<TitleStyle> resolveAll(String requested) {
+        List<TitleStyle> styles = new ArrayList<>();
+        if (requested != null) {
+            for (String id : requested.split("[,\\r\\n]+")) {
+                if (id.isBlank()) {
+                    continue;
+                }
+                TitleStyle style = resolve(id);
+                for (TitleStyle earlier : styles) {
+                    if (earlier.presetId().equals(style.presetId())) {
+                        throw new IllegalArgumentException("styles must not repeat a preset: " + style.presetId());
+                    }
+                }
+                styles.add(style);
+            }
+        }
+        if (styles.size() < PromptEnhancerService.MIN_VARIANT_COUNT
+                || styles.size() > PromptEnhancerService.MAX_VARIANT_COUNT) {
+            throw new IllegalArgumentException("styles must list " + PromptEnhancerService.MIN_VARIANT_COUNT
+                    + " to " + PromptEnhancerService.MAX_VARIANT_COUNT + " presets, separated by commas");
+        }
+        return styles;
     }
 }
