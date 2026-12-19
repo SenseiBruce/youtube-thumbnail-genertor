@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `color` and `outline` on `POST /api/thumbnail/generate` and `/generate-variants` set the title's own fill and outline colours (hex like `#FFD700`), alone or on top of a `style` preset
 - `pop=true` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` makes the photo's colours bolder and its contrast stronger before the title is drawn
 - `style` on `POST /api/thumbnail/generate` and `/generate-variants` applies a preset from `GET /api/style-presets` (title colour, outline, font and placement)
 - `format=jpeg` on `POST /api/thumbnail/generate-variants` zips JPEG variants, each under YouTube's 2 MB limit, ready for Test & Compare

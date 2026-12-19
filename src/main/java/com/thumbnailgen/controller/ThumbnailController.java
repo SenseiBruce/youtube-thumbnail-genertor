@@ -62,6 +62,8 @@ public class ThumbnailController {
             @RequestParam(value = "placement", required = false) String placement,
             @RequestParam(value = "logo", required = false) MultipartFile logo,
             @RequestParam(value = "style", required = false) String style,
+            @RequestParam(value = "color", required = false) String color,
+            @RequestParam(value = "outline", required = false) String outline,
             @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop
     ) throws IOException {
         requireNonEmptyUpload(file);
@@ -70,7 +72,7 @@ public class ThumbnailController {
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
                 .withLogo(readLogo(logo))
-                .withPop(pop), style, placement);
+                .withPop(pop), TitleStyle.resolve(style, color, outline), placement);
         if (enhancePrompt) {
             title = promptEnhancerService.enhance(title);
         }
@@ -150,6 +152,8 @@ public class ThumbnailController {
             @RequestParam(value = "placement", required = false) String placement,
             @RequestParam(value = "logo", required = false) MultipartFile logo,
             @RequestParam(value = "style", required = false) String style,
+            @RequestParam(value = "color", required = false) String color,
+            @RequestParam(value = "outline", required = false) String outline,
             @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop
     ) throws IOException {
         requireNonEmptyUpload(file);
@@ -158,7 +162,7 @@ public class ThumbnailController {
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
                 .withLogo(readLogo(logo))
-                .withPop(pop), style, placement);
+                .withPop(pop), TitleStyle.resolve(style, color, outline), placement);
         List<String> titles;
         if (customTitles != null && !customTitles.isBlank()) {
             titles = PromptEnhancerService.parseCustomVariants(customTitles);
@@ -198,11 +202,10 @@ public class ThumbnailController {
     }
 
     /**
-     * Applies the named style preset, if any, and the placement: one sent in the request wins,
+     * Applies the title style, if any, and the placement: one sent in the request wins,
      * otherwise a preset's own placement is used, otherwise the title is placed automatically.
      */
-    private static ThumbnailOptions withStyle(ThumbnailOptions options, String style, String placement) {
-        TitleStyle titleStyle = TitleStyle.resolve(style);
+    private static ThumbnailOptions withStyle(ThumbnailOptions options, TitleStyle titleStyle, String placement) {
         boolean placementSent = placement != null && !placement.isBlank();
         String resolvedPlacement = !placementSent && titleStyle != null
                 ? titleStyle.placement()

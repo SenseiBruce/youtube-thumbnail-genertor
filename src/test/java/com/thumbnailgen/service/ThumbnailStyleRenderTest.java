@@ -24,6 +24,15 @@ class ThumbnailStyleRenderTest {
     }
 
     @Test
+    void drawSmartTitle_withOwnColour_fillsTitleInThatColour() {
+        Color gold = new Color(0xFF, 0xD7, 0x00);
+        BufferedImage out = renderer.drawSmartTitle(
+                canvas(), "I QUIT MY JOB", null, "center", TitleStyle.resolve(null, "#FFD700", null));
+
+        assertTrue(countPixels(out, gold) > 200, "expected title pixels in the requested colour");
+    }
+
+    @Test
     void drawSmartTitle_withoutStyle_keepsAutomaticColours() {
         BufferedImage out = renderer.drawSmartTitle(canvas(), "I QUIT MY JOB", null, "center", null);
 
