@@ -29,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -62,6 +63,8 @@ public class ThumbnailController {
             @RequestParam(value = "placement", required = false) String placement,
             @RequestParam(value = "logo", required = false) MultipartFile logo,
             @RequestParam(value = "style", required = false) String style,
+            @RequestParam(value = "color", required = false) String color,
+            @RequestParam(value = "outline", required = false) String outline,
             @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop
     ) throws IOException {
         requireNonEmptyUpload(file);
@@ -70,7 +73,7 @@ public class ThumbnailController {
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
                 .withLogo(readLogo(logo))
-                .withPop(pop), style, placement);
+                .withPop(pop), TitleStyle.resolve(style, color, outline), placement);
         if (enhancePrompt) {
             title = promptEnhancerService.enhance(title);
         }
@@ -143,6 +146,7 @@ public class ThumbnailController {
             @RequestParam("file") @NotNull MultipartFile file,
             @RequestParam(value = "title", required = false) String title,
             @RequestParam(value = "titles", required = false) String customTitles,
+            @RequestParam(value = "styles", required = false) String styles,
             @RequestParam(value = "count", required = false, defaultValue = "3") int count,
             @RequestParam(value = "format", required = false, defaultValue = "png") String format,
             @RequestParam(value = "cta", required = false) String cta,
@@ -150,33 +154,63 @@ public class ThumbnailController {
             @RequestParam(value = "placement", required = false) String placement,
             @RequestParam(value = "logo", required = false) MultipartFile logo,
             @RequestParam(value = "style", required = false) String style,
+            @RequestParam(value = "color", required = false) String color,
+            @RequestParam(value = "outline", required = false) String outline,
             @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop
     ) throws IOException {
         requireNonEmptyUpload(file);
-        ThumbnailOptions options = withStyle(ThumbnailOptions.defaults()
+        boolean stylesSent = styles != null && !styles.isBlank();
+        boolean titlesSent = customTitles != null && !customTitles.isBlank();
+        if (stylesSent && titlesSent) {
+            throw new IllegalArgumentException("send titles or styles, not both");
+        }
+        if (stylesSent && isSent(style)) {
+            throw new IllegalArgumentException("send style or styles, not both");
+        }
+        if (stylesSent && (isSent(color) || isSent(outline))) {
+            throw new IllegalArgumentException("send color and outline or styles, not both");
+        }
+        ThumbnailOptions base = ThumbnailOptions.defaults()
                 .withFormat(ThumbnailFormat.parse(format))
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
                 .withLogo(readLogo(logo))
-                .withPop(pop), style, placement);
-        List<String> titles;
-        if (customTitles != null && !customTitles.isBlank()) {
-            titles = PromptEnhancerService.parseCustomVariants(customTitles);
-        } else {
+                .withPop(pop);
+        List<String> titles = new ArrayList<>();
+        List<ThumbnailOptions> variantOptions = new ArrayList<>();
+        List<String> presetIds = new ArrayList<>();
+        if (stylesSent) {
             if (title == null || title.isBlank()) {
-                throw new IllegalArgumentException("title or titles is required");
+                throw new IllegalArgumentException("title is required with styles");
             }
-            if (count < 2 || count > 5) {
-                throw new IllegalArgumentException("count must be between 2 and 5");
+            for (TitleStyle preset : TitleStyle.resolveAll(styles)) {
+                titles.add(title.trim());
+                variantOptions.add(withStyle(base, preset, placement));
+                presetIds.add(preset.presetId());
             }
-            titles = promptEnhancerService.enhanceVariants(title, count);
+        } else {
+            ThumbnailOptions options = withStyle(base, TitleStyle.resolve(style, color, outline), placement);
+            if (titlesSent) {
+                titles.addAll(PromptEnhancerService.parseCustomVariants(customTitles));
+            } else {
+                if (title == null || title.isBlank()) {
+                    throw new IllegalArgumentException("title or titles is required");
+                }
+                if (count < 2 || count > 5) {
+                    throw new IllegalArgumentException("count must be between 2 and 5");
+                }
+                titles.addAll(promptEnhancerService.enhanceVariants(title, count));
+            }
+            for (int i = 0; i < titles.size(); i++) {
+                variantOptions.add(options);
+            }
         }
         byte[] imageBytes = file.getBytes();
-        String extension = options.format().getFileExtension();
+        String extension = base.format().getFileExtension();
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ZipOutputStream zos = new ZipOutputStream(baos)) {
             for (int i = 0; i < titles.size(); i++) {
-                byte[] image = imageService.generateThumbnail(imageBytes, titles.get(i), options);
+                byte[] image = imageService.generateThumbnail(imageBytes, titles.get(i), variantOptions.get(i));
                 zos.putNextEntry(new ZipEntry("variant-" + (i + 1) + "." + extension));
                 zos.write(image);
                 zos.closeEntry();
@@ -184,6 +218,11 @@ public class ThumbnailController {
             zos.putNextEntry(new ZipEntry("titles.txt"));
             zos.write(String.join("\n", titles).getBytes(StandardCharsets.UTF_8));
             zos.closeEntry();
+            if (!presetIds.isEmpty()) {
+                zos.putNextEntry(new ZipEntry("styles.txt"));
+                zos.write(String.join("\n", presetIds).getBytes(StandardCharsets.UTF_8));
+                zos.closeEntry();
+            }
         }
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/zip"))
@@ -198,16 +237,19 @@ public class ThumbnailController {
     }
 
     /**
-     * Applies the named style preset, if any, and the placement: one sent in the request wins,
+     * Applies the title style, if any, and the placement: one sent in the request wins,
      * otherwise a preset's own placement is used, otherwise the title is placed automatically.
      */
-    private static ThumbnailOptions withStyle(ThumbnailOptions options, String style, String placement) {
-        TitleStyle titleStyle = TitleStyle.resolve(style);
+    private static ThumbnailOptions withStyle(ThumbnailOptions options, TitleStyle titleStyle, String placement) {
         boolean placementSent = placement != null && !placement.isBlank();
         String resolvedPlacement = !placementSent && titleStyle != null
                 ? titleStyle.placement()
                 : TextPlacement.resolvePlacement(placement);
         return options.withStyle(titleStyle).withPlacement(resolvedPlacement);
+    }
+
+    private static boolean isSent(String value) {
+        return value != null && !value.isBlank();
     }
 
     private static ChannelLogo readLogo(MultipartFile logo) throws IOException {
