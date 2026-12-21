@@ -114,11 +114,11 @@ make docker-up
 | `GET` | `/api/canvas` | Output canvas size (`width`/`height`, 1280×720) |
 | `GET` | `/api/output-format` | Generated image format (`format`, `mediaType`; PNG) |
 | `GET` | `/api/defaults` | Canvas size, PNG output, recommended title max chars |
-| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`, optional `style`, optional `pop`) |
+| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`, optional `style`, optional `color`, optional `outline`, optional `pop`) |
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
 | `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`) |
-| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `pop`) |
+| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line, or `title` with `styles` to try one title in 2–5 looks; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
@@ -218,6 +218,28 @@ A `placement` you send still wins over the preset's (`placement=auto` puts the t
 ```bash
 curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F style=cinematic-red \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### Your own title colours
+
+Pass `color` to fill the title in your own colour and `outline` to choose the colour around each letter, as hex like `#FFD700` (the `#` is optional, and short forms like `#FC0` work too). They work on `/generate` and `/generate-variants`, on their own or on top of a `style`: a preset keeps its font and placement and takes your colours instead of its own.
+
+If you send only `color`, the outline is black or white, whichever stands out against it, so a white title never gets a white outline. If you send only `outline`, the letters keep the preset's colour, or are white without a preset. Highlighted `*words*` still switch between red and cyan to stand out from your colour. A colour that isn't hex returns 400.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F color=#FFD700 -F outline=#000000 \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### A/B test looks instead of titles
+
+Not sure which look works? Send one `title` and a list of presets as `styles` to `/generate-variants`, like `styles=bold-yellow,cinematic-red,fun-cyan`: you get one thumbnail per preset, in the order you listed them, all with the same title, ready for Test & Compare. List 2–5 presets, separated by commas, without repeats. The title is used exactly as you wrote it, so `*highlighted*` words work, and the zip has a `styles.txt` naming the preset of each `variant-N` file next to `titles.txt`.
+
+A `placement` you send applies to every variant; otherwise each preset uses its own. `format`, `cta`, `fit`, `logo` and `pop` work as usual. `styles` can't be combined with `titles`, `style`, `color` or `outline`.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F styles=bold-yellow,cinematic-red,fun-cyan -F format=jpeg \
+  http://localhost:8080/api/thumbnail/generate-variants -o looks.zip
 ```
 
 ### Channel logo
