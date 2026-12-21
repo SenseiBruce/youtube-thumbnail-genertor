@@ -1,5 +1,6 @@
 package com.thumbnailgen.controller;
 
+import com.thumbnailgen.service.FeedCaption;
 import com.thumbnailgen.service.PreviewTheme;
 import com.thumbnailgen.service.ThumbnailPreviewService;
 import com.thumbnailgen.service.VideoLength;
@@ -31,14 +32,17 @@ public class ThumbnailPreviewController {
     public ResponseEntity<byte[]> preview(
             @RequestParam("file") @NotNull MultipartFile file,
             @RequestParam(value = "theme", required = false, defaultValue = "dark") String theme,
-            @RequestParam(value = "duration", required = false) String duration
+            @RequestParam(value = "duration", required = false) String duration,
+            @RequestParam(value = "videoTitle", required = false) String videoTitle,
+            @RequestParam(value = "channel", required = false) String channel
     ) throws IOException {
         PreviewTheme previewTheme = PreviewTheme.parse(theme);
         String videoLength = VideoLength.parse(duration);
+        FeedCaption caption = FeedCaption.parse(videoTitle, channel);
         if (file.isEmpty()) {
             throw new IllegalArgumentException("Uploaded file must not be empty");
         }
-        byte[] sheet = previewService.renderPreview(file.getBytes(), previewTheme, videoLength);
+        byte[] sheet = previewService.renderPreview(file.getBytes(), previewTheme, videoLength, caption);
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"thumbnail-preview.png\"")

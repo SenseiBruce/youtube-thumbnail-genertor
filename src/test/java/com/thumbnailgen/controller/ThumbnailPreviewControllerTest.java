@@ -1,5 +1,6 @@
 package com.thumbnailgen.controller;
 
+import com.thumbnailgen.service.FeedCaption;
 import com.thumbnailgen.service.PreviewTheme;
 import com.thumbnailgen.service.ThumbnailPreviewService;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class ThumbnailPreviewControllerTest {
 
     @Test
     void preview_defaultsToDarkTheme() throws Exception {
-        when(previewService.renderPreview(any(), eq(PreviewTheme.DARK), eq("12:34"))).thenReturn(new byte[]{9, 8});
+        when(previewService.renderPreview(any(), eq(PreviewTheme.DARK), eq("12:34"), eq(FeedCaption.NONE))).thenReturn(new byte[]{9, 8});
 
         mockMvc.perform(multipart("/api/thumbnail/preview").file(file))
                 .andExpect(status().isOk())
@@ -45,7 +46,7 @@ class ThumbnailPreviewControllerTest {
 
     @Test
     void preview_passesLightTheme() throws Exception {
-        when(previewService.renderPreview(any(), eq(PreviewTheme.LIGHT), eq("12:34"))).thenReturn(new byte[]{7});
+        when(previewService.renderPreview(any(), eq(PreviewTheme.LIGHT), eq("12:34"), eq(FeedCaption.NONE))).thenReturn(new byte[]{7});
 
         mockMvc.perform(multipart("/api/thumbnail/preview").file(file).param("theme", "Light"))
                 .andExpect(status().isOk())
@@ -54,11 +55,31 @@ class ThumbnailPreviewControllerTest {
 
     @Test
     void preview_passesVideoLengthForBadge() throws Exception {
-        when(previewService.renderPreview(any(), eq(PreviewTheme.DARK), eq("1:02:03"))).thenReturn(new byte[]{5});
+        when(previewService.renderPreview(any(), eq(PreviewTheme.DARK), eq("1:02:03"), eq(FeedCaption.NONE))).thenReturn(new byte[]{5});
 
         mockMvc.perform(multipart("/api/thumbnail/preview").file(file).param("duration", "01:02:03"))
                 .andExpect(status().isOk())
                 .andExpect(content().bytes(new byte[]{5}));
+    }
+
+    @Test
+    void preview_passesVideoTitleAndChannel() throws Exception {
+        when(previewService.renderPreview(any(), eq(PreviewTheme.DARK), eq("12:34"),
+                eq(new FeedCaption("I quit my job", "My Channel")))).thenReturn(new byte[]{4});
+
+        mockMvc.perform(multipart("/api/thumbnail/preview").file(file)
+                        .param("videoTitle", " I quit my job ")
+                        .param("channel", "My Channel"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(new byte[]{4}));
+    }
+
+    @Test
+    void preview_tooLongVideoTitleIsBadRequest() throws Exception {
+        mockMvc.perform(multipart("/api/thumbnail/preview").file(file).param("videoTitle", "x".repeat(101)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("videoTitle must be at most 100 characters"));
+        verifyNoInteractions(previewService);
     }
 
     @Test
