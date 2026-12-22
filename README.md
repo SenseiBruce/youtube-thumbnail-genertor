@@ -244,7 +244,7 @@ curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F vignette=true \
 
 ### Title placement
 
-By default `/generate` and `/generate-variants` put the title in the calmest quarter of the image. Pass `placement` to choose instead: `top`, `bottom`, `left`, `right` or `center` (the same areas `GET /api/text-placements` describes), or `auto` for the default. The call-to-action then goes in a calm area clear of the title. On `/ai-generate`, `placement` overrides the spot the AI picked.
+By default `/generate` and `/generate-variants` put the title in the calmest quarter of the image that keeps clear of the person in it: the generator looks for the face and skin in the photo (on the server, no API key needed) and won't cover them with the title or the call-to-action unless every quarter would. It works for light and dark skin; a photo that is mostly skin-coloured, like sand or a beige wall, is treated as having no person in it. Pass `placement` to choose instead: `top`, `bottom`, `left`, `right` or `center` (the same areas `GET /api/text-placements` describes), or `auto` for the default. The call-to-action then goes in a calm area clear of the title. On `/ai-generate`, `placement` overrides the spot the AI picked.
 
 ### Style presets
 

@@ -46,6 +46,11 @@ public class ThumbnailTextRenderer {
     public static final Color HIGHLIGHT_ON_RED = new Color(0, 200, 255);
     /** How far (RGB distance) a highlight colour must be from a preset's title fill to stand out. */
     static final double MIN_HIGHLIGHT_DISTANCE = 120;
+    /**
+     * Added to a quarter's calm score for each share of the person in the photo it would cover,
+     * so the automatic title spot keeps off their face unless every quarter covers them.
+     */
+    static final double SUBJECT_PENALTY = 200;
 
     public BufferedImage drawSmartTitle(BufferedImage img, String title) {
         return drawSmartTitle(img, title, defaultCta());
@@ -60,7 +65,8 @@ public class ThumbnailTextRenderer {
 
     /**
      * Draws the title at {@code placement} (a {@link TextPlacement} key), or in the calmest
-     * quarter of the image when it is null, and the CTA, if any, in a calm area away from it.
+     * quarter of the image that keeps clear of the person in it when it is null, and the CTA,
+     * if any, in a calm area away from it.
      */
     public BufferedImage drawSmartTitle(BufferedImage img, String title, String cta, String placement) {
         return drawSmartTitle(img, title, cta, placement, null);
@@ -437,21 +443,28 @@ public class ThumbnailTextRenderer {
         g.fillRect(area.x, area.y, area.width, area.height);
     }
 
-    private List<Rectangle> rankRegionsByCalm(BufferedImage img, Rectangle safeZone) {
+    /**
+     * Quarters of the safe zone, best spot for text first: calm (little brightness variation)
+     * and clear of the person that {@link SubjectFinder} finds in the photo.
+     */
+    List<Rectangle> rankRegionsByCalm(BufferedImage img, Rectangle safeZone) {
         int rows = 2, cols = 2;
         int cellW = safeZone.width / cols, cellH = safeZone.height / rows;
+        Rectangle subject = SubjectFinder.find(img);
 
         List<RegionScore> regions = new ArrayList<>();
 
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {
                 int x0 = safeZone.x + c * cellW, y0 = safeZone.y + r * cellH;
-                double variance = brightnessVariance(img, x0, y0, cellW, cellH);
-                regions.add(new RegionScore(new Rectangle(x0, y0, cellW, cellH), variance));
+                Rectangle quarter = new Rectangle(x0, y0, cellW, cellH);
+                double score = brightnessVariance(img, x0, y0, cellW, cellH)
+                        + SUBJECT_PENALTY * SubjectFinder.overlapShare(quarter, subject);
+                regions.add(new RegionScore(quarter, score));
             }
         }
 
-        regions.sort((a, b) -> Double.compare(a.variance, b.variance));
+        regions.sort((a, b) -> Double.compare(a.score, b.score));
 
         List<Rectangle> result = new ArrayList<>();
         for (RegionScore region : regions) {
@@ -490,11 +503,11 @@ public class ThumbnailTextRenderer {
 
     private static class RegionScore {
         private final Rectangle rect;
-        private final double variance;
+        private final double score;
 
-        RegionScore(Rectangle rect, double variance) {
+        RegionScore(Rectangle rect, double score) {
             this.rect = rect;
-            this.variance = variance;
+            this.score = score;
         }
     }
 
