@@ -123,6 +123,7 @@ make docker-up
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
+| `POST` | `/api/thumbnail/border` | Coloured frame around any thumbnail (`file`, optional `color`, `color2` for a gradient, `width` 4–60, `format`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
 
@@ -218,6 +219,15 @@ A `placement` you send still wins over the preset's (`placement=auto` puts the t
 ```bash
 curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F style=cinematic-red \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### Coloured frame
+
+`POST /api/thumbnail/border` draws a frame around any finished thumbnail (one made here or anywhere else), at its own size, so it stands out from the thumbnails next to it in the feed. `color` sets the frame colour (hex, white by default); add `color2` and the frame fades from `color` at the top-left corner to `color2` at the bottom-right. `width` is the thickness in pixels on a 1280×720 thumbnail, 4 to 60 (16 by default); it scales with smaller or larger images. A thin dark line inside the frame keeps it apart from a bright photo. The result is a PNG, or a JPEG under 2 MB with `format=jpeg`.
+
+```bash
+curl -F file=@thumbnail.png -F color=#FFD700 -F color2=#FF0066 -F width=24 \
+  http://localhost:8080/api/thumbnail/border -o framed.png
 ```
 
 ### Your own title colours
