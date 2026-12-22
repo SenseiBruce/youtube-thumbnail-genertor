@@ -114,16 +114,19 @@ make docker-up
 | `GET` | `/api/canvas` | Output canvas size (`width`/`height`, 1280×720) |
 | `GET` | `/api/output-format` | Generated image format (`format`, `mediaType`; PNG) |
 | `GET` | `/api/defaults` | Canvas size, PNG output, recommended title max chars |
-| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`, optional `style`, optional `color`, optional `outline`, optional `pop`) |
+| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`, optional `style`, optional `color`, optional `outline`, optional `pop`, optional `vignette`) |
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
+| `POST` | `/api/thumbnail/suggest-colors` | The photo's main colours and three title `color`/`outline` pairs that stand out against it (`file`) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
-| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`) |
-| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line, or `title` with `styles` to try one title in 2–5 looks; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`) |
+| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`, optional `vignette`) |
+| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line, or `title` with `styles` to try one title in 2–5 looks; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`, `vignette`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
-| `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
+| `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check plus brightness and contrast (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
+| `POST` | `/api/thumbnail/overlay-check` | The thumbnail at 1280×720 with the spots YouTube covers marked: video-length badge, hover buttons, progress bar (`file`, optional `duration`, optional `fit`) |
 | `POST` | `/api/thumbnail/social-pack` | ZIP of one finished thumbnail in four shapes for sharing: YouTube 1280×720, square, 4:5 portrait and 9:16 vertical (`file`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
+| `POST` | `/api/thumbnail/compare` | PNG putting 2–3 finished thumbnails side by side at the three feed sizes (`files`, same options as `/preview`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
 
@@ -139,7 +142,19 @@ Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/gener
 
 ### Checking an image before upload
 
-`POST /api/thumbnail/validate-image` reports `width`, `height`, `aspectRatio` and `fileSizeBytes`, with a warning for each thing YouTube would object to: smaller than 1280×720, not 16:9, or a file over YouTube's 2 MB thumbnail limit. `ok` is `true` when there are no warnings. The check is advisory: it never changes the image.
+`POST /api/thumbnail/validate-image` reports `width`, `height`, `aspectRatio` and `fileSizeBytes`, with a warning for each thing YouTube would object to: smaller than 1280×720, not 16:9, or a file over YouTube's 2 MB thumbnail limit. It also reports `brightness` (the image's average brightness, 0 for black to 255 for white) and `contrast` (how far its light and dark areas spread from that average), and warns when a thumbnail is likely to get lost in the feed:
+
+- very dark (`brightness` under 60): it looks muddy at small sizes
+- very bright (`brightness` over 215): it fades into YouTube's white light-theme page
+- flat (`contrast` under 32): it looks dull next to punchier thumbnails; make it with `pop=true` or add contrast
+
+`ok` is `true` when there are no warnings. The check is advisory: it never changes the image.
+
+```bash
+curl -F file=@thumbnail.png http://localhost:8080/api/thumbnail/validate-image
+# {"width":1280,"height":720,"aspectRatio":1.777...,"fileSizeBytes":845210,"brightness":38,"contrast":24,"ok":false,
+#  "warnings":["Image is very dark (brightness 38 of 255); ...","Image looks flat (contrast 24); ..."]}
+```
 
 ### Small-size preview
 
@@ -152,12 +167,31 @@ curl -F file=@thumbnail.png -F videoTitle="I tried every budget phone for a mont
   http://localhost:8080/api/thumbnail/preview -o preview.png
 ```
 
+### Compare thumbnails side by side
+
+Torn between two or three designs? Send them all to `POST /api/thumbnail/compare` as `files` (2–3, the most YouTube's Test & Compare takes) and you get one PNG with them next to each other, labelled `A`, `B` and `C` in the order you sent them, each at the same three feed sizes as the preview. At the small size it's usually obvious which title is still readable and which face still reads. `theme`, `duration`, `videoTitle` and `channel` work as on `/preview` and apply to every candidate, since they'd all be thumbnails for the same video.
+
+```bash
+curl -F files=@a.png -F files=@b.png -F files=@c.png -F videoTitle="I tried every budget phone for a month" \
+  http://localhost:8080/api/thumbnail/compare -o compare.png
+```
+
 ### Ready to upload
 
 Made your thumbnail somewhere else, like Canva or Photoshop, and YouTube says it's too big? Send it to `POST /api/thumbnail/youtube-ready` and you get back `thumbnail.jpg`: 1280×720 and under YouTube's 2 MB limit. Nothing is drawn on it. A 1280×720 upload isn't resized; other sizes are fitted with `fit` (see [Fitting your image](#fitting-your-image), `crop` by default). Transparent areas turn white, since JPEG has no transparency.
 
 ```bash
 curl -F file=@my-design.png http://localhost:8080/api/thumbnail/youtube-ready -o thumbnail.jpg
+```
+
+### What YouTube covers
+
+YouTube draws over every thumbnail in the feed: the video-length badge in the bottom-right corner, the Watch later and Add to queue buttons in the top-right corner when someone hovers, and a red progress bar along the bottom once they've watched part of the video. A face, a number or the end of your title under any of them gets hidden.
+
+Send a finished thumbnail to `POST /api/thumbnail/overlay-check` and you get it back at 1280×720 with each of those drawn where YouTube puts it, at the size it has in the feed scaled up to your thumbnail, shaded red and named. Pass your video's length as `duration`, like `duration=1:02:03`, to see the badge at its real width; the default is `12:34`. A thumbnail that isn't 1280×720 is fitted first with `fit` (see [Fitting your image](#fitting-your-image), `crop` by default).
+
+```bash
+curl -F file=@thumbnail.png -F duration=1:02:03 http://localhost:8080/api/thumbnail/overlay-check -o overlay-check.png
 ```
 
 ### Call-to-action text
@@ -199,6 +233,15 @@ curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F pop=true \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
 ```
 
+### Darken the edges
+
+Add `vignette=true` to `/generate`, `/ai-generate` or `/generate-variants` to darken the photo gradually towards its edges and corners, a look many creators use to pull the eye to the face or object in the middle and make a bright title stand out. The middle of the photo is left exactly as it was and colours keep their hue; the corners lose up to 60% of their brightness. It is applied after `pop`, before the title, CTA and logo are drawn, so those keep their own colours. It is off by default.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F vignette=true \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
 ### Title placement
 
 By default `/generate` and `/generate-variants` put the title in the calmest quarter of the image. Pass `placement` to choose instead: `top`, `bottom`, `left`, `right` or `center` (the same areas `GET /api/text-placements` describes), or `auto` for the default. The call-to-action then goes in a calm area clear of the title. On `/ai-generate`, `placement` overrides the spot the AI picked.
@@ -229,6 +272,20 @@ If you send only `color`, the outline is black or white, whichever stands out ag
 
 ```bash
 curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F color=#FFD700 -F outline=#000000 \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### Which title colour stands out?
+
+Not sure which colour to put on your photo? Send the photo to `POST /api/thumbnail/suggest-colors` before you generate. You get its main colours (`palette`, up to five, largest first, with the `share` of the photo each covers in percent) and three title colours that stand out against them (`suggestions`, best first). Each suggestion has a `color` and an `outline` you can pass straight to `/generate` or `/generate-variants`, and a `contrast` from 1 to 21: how far the colour stands apart from the photo, where 4.5 and up reads well even small.
+
+A colour close to a big part of the photo, like yellow on a yellow wall, is ranked lower, because the title would blend into it.
+
+```bash
+curl -F file=@photo.jpg http://localhost:8080/api/thumbnail/suggest-colors
+# {"palette":[{"color":"#1C2A4E","share":61},...],
+#  "suggestions":[{"name":"yellow","color":"#FFFF00","outline":"#000000","contrast":11.2},...]}
+curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F color=#FFFF00 -F outline=#000000 \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
 ```
 
