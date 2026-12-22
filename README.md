@@ -123,6 +123,7 @@ make docker-up
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
+| `POST` | `/api/thumbnail/split` | Split thumbnail from two photos side by side (`left`, `right`, optional `leftLabel`, `rightLabel`, `vs`, `divider`: `diagonal` or `straight`, `format`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
 
@@ -182,6 +183,17 @@ YouTube thumbnails are 16:9. When your upload has a different shape, `fit` decid
 - `stretch`: squashes the image to fit, which is how every upload was handled before `fit` existed
 
 `fit` works on `/generate`, `/ai-generate` and `/generate-variants`. A 16:9 upload looks the same in every mode.
+
+### Before/after and versus thumbnails
+
+`POST /api/thumbnail/split` puts two photos side by side on a 1280×720 thumbnail, the layout used for before/after, "this vs that" and comparison videos. Send them as `left` and `right`; each one is scaled to cover its side and trimmed evenly, never stretched. A white divider runs between them: `divider=diagonal` (default) leans it, `divider=straight` runs it down the middle.
+
+`leftLabel` and `rightLabel` (up to 14 characters each, drawn in capitals) put a yellow label at the top of each side, like `BEFORE` and `AFTER`. `vs=true` adds a red VS badge in the middle. The result is a PNG, or a JPEG under 2 MB with `format=jpeg`. Add a title afterwards with `/generate` if you want one.
+
+```bash
+curl -F left=@before.jpg -F right=@after.jpg -F leftLabel=BEFORE -F rightLabel="AFTER 30 DAYS" \
+  http://localhost:8080/api/thumbnail/split -o split.png
+```
 
 ### A/B test variants with your own titles
 
