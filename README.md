@@ -116,6 +116,7 @@ make docker-up
 | `GET` | `/api/defaults` | Canvas size, PNG output, recommended title max chars |
 | `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`, optional `style`, optional `color`, optional `outline`, optional `pop`) |
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
+| `POST` | `/api/thumbnail/suggest-colors` | The photo's main colours and three title `color`/`outline` pairs that stand out against it (`file`) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
 | `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`) |
 | `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line, or `title` with `styles` to try one title in 2–5 looks; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`) |
@@ -228,6 +229,20 @@ If you send only `color`, the outline is black or white, whichever stands out ag
 
 ```bash
 curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F color=#FFD700 -F outline=#000000 \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### Which title colour stands out?
+
+Not sure which colour to put on your photo? Send the photo to `POST /api/thumbnail/suggest-colors` before you generate. You get its main colours (`palette`, up to five, largest first, with the `share` of the photo each covers in percent) and three title colours that stand out against them (`suggestions`, best first). Each suggestion has a `color` and an `outline` you can pass straight to `/generate` or `/generate-variants`, and a `contrast` from 1 to 21: how far the colour stands apart from the photo, where 4.5 and up reads well even small.
+
+A colour close to a big part of the photo, like yellow on a yellow wall, is ranked lower, because the title would blend into it.
+
+```bash
+curl -F file=@photo.jpg http://localhost:8080/api/thumbnail/suggest-colors
+# {"palette":[{"color":"#1C2A4E","share":61},...],
+#  "suggestions":[{"name":"yellow","color":"#FFFF00","outline":"#000000","contrast":11.2},...]}
+curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F color=#FFFF00 -F outline=#000000 \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
 ```
 
