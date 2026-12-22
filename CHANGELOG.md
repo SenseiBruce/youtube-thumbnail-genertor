@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `POST /api/thumbnail/suggest-colors` reads a photo's main colours and suggests three title colours with outlines that stand out against it, ready to send as `color` and `outline`
 - `vignette=true` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` darkens the photo towards its edges so the subject and title stand out
 - `POST /api/thumbnail/compare` puts 2–3 finished thumbnails side by side at the three feed sizes, labelled A, B and C, to pick one before uploading or testing
 - `POST /api/thumbnail/validate-image` reports `brightness` and `contrast` and warns when a thumbnail is very dark, very bright or flat, so it would get lost in the feed
