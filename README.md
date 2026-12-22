@@ -123,6 +123,7 @@ make docker-up
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
+| `POST` | `/api/thumbnail/blur` | Blurs or pixelates up to 5 areas of an image, like an email or a number plate (`file`, `regions`, optional `mode`: `blur` or `pixelate`, `format`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
 
@@ -172,6 +173,15 @@ Wrap words in asterisks to draw them in an accent colour, for example `title=I Q
 A title that would have to shrink to fit on one line is broken at spaces onto two or three balanced lines when that lets it be drawn larger. Short titles that fit at full size stay on one line.
 
 If a title still doesn't fit at the smallest size, even on three lines, it is cut after the last whole word that fits and ends with `...`, so nothing runs off the image. A title cut this way keeps at most its first 30 words. The AI title on `/ai-generate` is shortened the same way when it is too wide.
+
+### Hiding private details
+
+`POST /api/thumbnail/blur` hides parts of a photo or a finished thumbnail before you post it: an email address, a phone number, a number plate, a stranger's face. Send `regions` as `x,y,w,h` (left, top, width, height in the image's own pixels), up to 5 of them separated by `;`. `mode=blur` (default) smears each area heavily; `mode=pixelate` turns it into big blocks. The blocks are sized to the area so text inside can't be read back. The rest of the image is left exactly as it was, at its own size. An area partly off the image is trimmed to it; one that misses the image is refused, so a typo never leaves something showing. The result is a PNG, or a JPEG under 2 MB with `format=jpeg`.
+
+```bash
+curl -F file=@screen.png -F regions="80,110,330,55;790,290,320,220" -F mode=pixelate \
+  http://localhost:8080/api/thumbnail/blur -o hidden.png
+```
 
 ### Fitting your image
 
