@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `POST /api/thumbnail/border` draws a coloured frame around any thumbnail, in one colour or a two-colour gradient (`color`, `color2`, `width` 4–60)
 - `POST /api/thumbnail/blur` blurs or pixelates up to 5 areas of an image (`regions` as `x,y,w,h`), to hide an email, a phone number, a number plate or a face before posting
 - `POST /api/thumbnail/split` makes a before/after or versus thumbnail from two photos side by side, with a diagonal or straight divider, optional labels at the top of each side and an optional VS badge
 - `POST /api/thumbnail/batch` makes a whole series of thumbnails from a CSV of titles (up to 25, with optional per-row `cta` and `style`) on one photo, zipped with a `thumbnails.csv` list

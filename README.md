@@ -131,6 +131,7 @@ make docker-up
 | `POST` | `/api/thumbnail/stickers` | Adds a corner badge, an arrow and/or a ring to any thumbnail (`file`, at least one of `badge`, `arrow`, `circle`; optional `badgeCorner`, `badgeColor`, `color`, `format`) |
 | `POST` | `/api/thumbnail/split` | Split thumbnail from two photos side by side (`left`, `right`, optional `leftLabel`, `rightLabel`, `vs`, `divider`: `diagonal` or `straight`, `format`) |
 | `POST` | `/api/thumbnail/blur` | Blurs or pixelates up to 5 areas of an image, like an email or a number plate (`file`, `regions`, optional `mode`: `blur` or `pixelate`, `format`) |
+| `POST` | `/api/thumbnail/border` | Coloured frame around any thumbnail (`file`, optional `color`, `color2` for a gradient, `width` 4–60, `format`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
 
@@ -324,6 +325,15 @@ A `placement` you send still wins over the preset's (`placement=auto` puts the t
 ```bash
 curl -F file=@photo.jpg -F title="I QUIT MY *JOB*" -F style=cinematic-red \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### Coloured frame
+
+`POST /api/thumbnail/border` draws a frame around any finished thumbnail (one made here or anywhere else), at its own size, so it stands out from the thumbnails next to it in the feed. `color` sets the frame colour (hex, white by default); add `color2` and the frame fades from `color` at the top-left corner to `color2` at the bottom-right. `width` is the thickness in pixels on a 1280×720 thumbnail, 4 to 60 (16 by default); it scales with smaller or larger images. A thin dark line inside the frame keeps it apart from a bright photo. The result is a PNG, or a JPEG under 2 MB with `format=jpeg`.
+
+```bash
+curl -F file=@thumbnail.png -F color=#FFD700 -F color2=#FF0066 -F width=24 \
+  http://localhost:8080/api/thumbnail/border -o framed.png
 ```
 
 ### Your own title colours
