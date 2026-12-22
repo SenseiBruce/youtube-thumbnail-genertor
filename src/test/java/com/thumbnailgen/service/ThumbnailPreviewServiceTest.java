@@ -170,6 +170,101 @@ class ThumbnailPreviewServiceTest {
         assertEquals("Uploaded file must be a readable image", ex.getMessage());
     }
 
+    @Test
+    void renderComparison_putsCandidatesSideBySideAtEverySize() throws IOException {
+        byte[] png = service.renderComparison(
+                List.of(solidPng(1280, 720, Color.RED), solidPng(1280, 720, Color.GREEN),
+                        solidPng(1280, 720, Color.BLUE)),
+                PreviewTheme.DARK, "12:34", FeedCaption.NONE);
+
+        BufferedImage sheet = ImageIO.read(new ByteArrayInputStream(png));
+        assertEquals(24 + 3 * (360 + 24), sheet.getWidth());
+        assertEquals(24 + (202 + 32 + 24) + (138 + 32 + 24) + (94 + 32 + 24), sheet.getHeight());
+    }
+
+    @Test
+    void renderComparisonSheet_drawsEachCandidateInItsOwnColumnInOrder() {
+        Color[] colours = {Color.RED, Color.GREEN, Color.BLUE};
+        BufferedImage sheet = ThumbnailPreviewService.renderComparisonSheet(
+                List.of(solid(1280, 720, colours[0]), solid(1280, 720, colours[1]), solid(1280, 720, colours[2])),
+                PreviewTheme.DARK, "12:34", FeedCaption.NONE);
+
+        for (int row = 0; row < ThumbnailPreviewService.SIZES.size(); row++) {
+            ThumbnailPreviewService.PreviewSize size = ThumbnailPreviewService.SIZES.get(row);
+            int centreY = ThumbnailPreviewService.comparisonRowTop(row, FeedCaption.NONE) + size.getHeight() / 2;
+            for (int c = 0; c < colours.length; c++) {
+                int centreX = ThumbnailPreviewService.comparisonX(c) + size.getWidth() / 2;
+                Color got = new Color(sheet.getRGB(centreX, centreY));
+                Color want = colours[c];
+                assertTrue(Math.abs(got.getRed() - want.getRed()) < 40
+                                && Math.abs(got.getGreen() - want.getGreen()) < 40
+                                && Math.abs(got.getBlue() - want.getBlue()) < 40,
+                        "candidate " + ThumbnailPreviewService.candidateLetter(c) + " at " + size.getLabel()
+                                + " should be " + want + ", got " + got);
+            }
+        }
+    }
+
+    @Test
+    void renderComparisonSheet_twoCandidatesMakeANarrowerSheetWithCaptionRoom() {
+        FeedCaption caption = new FeedCaption("I QUIT MY JOB", "My Channel");
+        BufferedImage sheet = ThumbnailPreviewService.renderComparisonSheet(
+                List.of(solid(1280, 720, Color.RED), solid(640, 480, Color.BLUE)), PreviewTheme.LIGHT, "1:02:03",
+                caption);
+
+        assertEquals(ThumbnailPreviewService.comparisonWidth(2), sheet.getWidth());
+        assertEquals(24 + (202 + 76 + 32 + 24) + (138 + 76 + 32 + 24) + (94 + 76 + 32 + 24), sheet.getHeight());
+        assertEquals(Color.WHITE.getRGB(), sheet.getRGB(2, 2));
+    }
+
+    @Test
+    void renderComparisonSheet_printsTheCaptionUnderEveryCandidate() {
+        FeedCaption caption = new FeedCaption("I QUIT MY JOB", null);
+        BufferedImage sheet = ThumbnailPreviewService.renderComparisonSheet(
+                List.of(solid(1280, 720, Color.RED), solid(1280, 720, Color.BLUE)), PreviewTheme.DARK, "12:34",
+                caption);
+
+        ThumbnailPreviewService.PreviewSize large = ThumbnailPreviewService.SIZES.get(0);
+        int top = ThumbnailPreviewService.comparisonRowTop(0, caption) + large.getHeight()
+                + ThumbnailPreviewService.CAPTION_GAP;
+        for (int c = 0; c < 2; c++) {
+            int bright = countBrightPixels(sheet, ThumbnailPreviewService.comparisonX(c), top, large.getWidth(), 20);
+            assertTrue(bright > 20, "title text expected under candidate " + c + ", got " + bright);
+        }
+    }
+
+    @Test
+    void candidateLetter_labelsInOrder() {
+        assertEquals("A", ThumbnailPreviewService.candidateLetter(0));
+        assertEquals("B", ThumbnailPreviewService.candidateLetter(1));
+        assertEquals("C", ThumbnailPreviewService.candidateLetter(2));
+    }
+
+    @Test
+    void renderComparison_needsTwoOrThreeThumbnails() throws IOException {
+        byte[] one = solidPng(1280, 720, Color.RED);
+
+        IllegalArgumentException tooFew = assertThrows(IllegalArgumentException.class,
+                () -> service.renderComparison(List.of(one), PreviewTheme.DARK, "12:34", FeedCaption.NONE));
+        assertEquals("send 2 to 3 thumbnails to compare as files", tooFew.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> service.renderComparison(
+                List.of(one, one, one, one), PreviewTheme.DARK, "12:34", FeedCaption.NONE));
+    }
+
+    @Test
+    void renderComparison_namesTheUnreadableOne() throws IOException {
+        byte[] good = solidPng(1280, 720, Color.RED);
+
+        IllegalArgumentException unreadable = assertThrows(IllegalArgumentException.class,
+                () -> service.renderComparison(List.of(good, new byte[]{1, 2, 3}), PreviewTheme.DARK, "12:34",
+                        FeedCaption.NONE));
+        assertEquals("Thumbnail B must be a readable image", unreadable.getMessage());
+        IllegalArgumentException empty = assertThrows(IllegalArgumentException.class,
+                () -> service.renderComparison(List.of(new byte[0], good), PreviewTheme.DARK, "12:34",
+                        FeedCaption.NONE));
+        assertEquals("Thumbnail A must not be empty", empty.getMessage());
+    }
+
     /** Dark pixels running left from the right edge of the large preview, along the badge's bottom padding. */
     private static int badgeWidth(BufferedImage sheet) {
         ThumbnailPreviewService.PreviewSize large = ThumbnailPreviewService.SIZES.get(0);

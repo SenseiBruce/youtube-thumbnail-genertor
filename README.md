@@ -120,9 +120,10 @@ make docker-up
 | `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`, optional `vignette`) |
 | `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line, or `title` with `styles` to try one title in 2–5 looks; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`, `vignette`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
-| `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
+| `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check plus brightness and contrast (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
+| `POST` | `/api/thumbnail/compare` | PNG putting 2–3 finished thumbnails side by side at the three feed sizes (`files`, same options as `/preview`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
 
@@ -138,7 +139,19 @@ Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/gener
 
 ### Checking an image before upload
 
-`POST /api/thumbnail/validate-image` reports `width`, `height`, `aspectRatio` and `fileSizeBytes`, with a warning for each thing YouTube would object to: smaller than 1280×720, not 16:9, or a file over YouTube's 2 MB thumbnail limit. `ok` is `true` when there are no warnings. The check is advisory: it never changes the image.
+`POST /api/thumbnail/validate-image` reports `width`, `height`, `aspectRatio` and `fileSizeBytes`, with a warning for each thing YouTube would object to: smaller than 1280×720, not 16:9, or a file over YouTube's 2 MB thumbnail limit. It also reports `brightness` (the image's average brightness, 0 for black to 255 for white) and `contrast` (how far its light and dark areas spread from that average), and warns when a thumbnail is likely to get lost in the feed:
+
+- very dark (`brightness` under 60): it looks muddy at small sizes
+- very bright (`brightness` over 215): it fades into YouTube's white light-theme page
+- flat (`contrast` under 32): it looks dull next to punchier thumbnails; make it with `pop=true` or add contrast
+
+`ok` is `true` when there are no warnings. The check is advisory: it never changes the image.
+
+```bash
+curl -F file=@thumbnail.png http://localhost:8080/api/thumbnail/validate-image
+# {"width":1280,"height":720,"aspectRatio":1.777...,"fileSizeBytes":845210,"brightness":38,"contrast":24,"ok":false,
+#  "warnings":["Image is very dark (brightness 38 of 255); ...","Image looks flat (contrast 24); ..."]}
+```
 
 ### Small-size preview
 
@@ -149,6 +162,15 @@ A thumbnail is never seen alone: in the feed the video title sits right under it
 ```bash
 curl -F file=@thumbnail.png -F videoTitle="I tried every budget phone for a month" -F channel="My Channel" \
   http://localhost:8080/api/thumbnail/preview -o preview.png
+```
+
+### Compare thumbnails side by side
+
+Torn between two or three designs? Send them all to `POST /api/thumbnail/compare` as `files` (2–3, the most YouTube's Test & Compare takes) and you get one PNG with them next to each other, labelled `A`, `B` and `C` in the order you sent them, each at the same three feed sizes as the preview. At the small size it's usually obvious which title is still readable and which face still reads. `theme`, `duration`, `videoTitle` and `channel` work as on `/preview` and apply to every candidate, since they'd all be thumbnails for the same video.
+
+```bash
+curl -F files=@a.png -F files=@b.png -F files=@c.png -F videoTitle="I tried every budget phone for a month" \
+  http://localhost:8080/api/thumbnail/compare -o compare.png
 ```
 
 ### Ready to upload
