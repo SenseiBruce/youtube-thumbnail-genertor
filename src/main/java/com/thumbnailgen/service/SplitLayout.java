@@ -45,6 +45,8 @@ public final class SplitLayout {
     static final int LABEL_MIN_FONT_SIZE = 28;
     /** Space left and right of the label text inside its pill. */
     static final int LABEL_PADDING = 22;
+    /** Space kept between a label pill and the edges of its side, so a frame added later doesn't cover it. */
+    static final int LABEL_SIDE_MARGIN = 36;
 
     private static final int WIDTH = ImageEnhancer.TARGET_WIDTH;
     private static final int HEIGHT = ImageEnhancer.TARGET_HEIGHT;
@@ -173,7 +175,7 @@ public final class SplitLayout {
 
     /** Draws {@code text} in a yellow pill centred between {@code fromX} and {@code toX}, near the top. */
     private static void drawLabel(Graphics2D g, String text, int fromX, int toX) {
-        int room = toX - fromX - 2 * LABEL_PADDING - 24;
+        int room = toX - fromX - 2 * LABEL_PADDING - 2 * LABEL_SIDE_MARGIN;
         int size = LABEL_FONT_SIZE;
         Font font = labelFont(size);
         FontMetrics fm = g.getFontMetrics(font);

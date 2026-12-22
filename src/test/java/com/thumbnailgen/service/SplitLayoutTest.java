@@ -107,6 +107,15 @@ class SplitLayoutTest {
     }
 
     @Test
+    void longLabel_shrinksAndKeepsClearOfTheOuterEdges() {
+        BufferedImage out = SplitLayout.render(solid(640, 720, RED), solid(640, 720, BLUE),
+                SplitLayout.Divider.DIAGONAL, "WWWWWWWWWWWWWW", "WWWWWWWWWWWWWW", false);
+        assertEquals(0, countYellow(out, 0, SplitLayout.LABEL_SIDE_MARGIN), "left edge");
+        assertEquals(0, countYellow(out, 1280 - SplitLayout.LABEL_SIDE_MARGIN, 1280), "right edge");
+        assertTrue(countYellow(out, 640, 1280) > 500, "label still drawn");
+    }
+
+    @Test
     void noLabels_drawNoPills() {
         BufferedImage out = SplitLayout.render(solid(640, 720, RED), solid(640, 720, BLUE),
                 SplitLayout.Divider.STRAIGHT, " ", null, false);
