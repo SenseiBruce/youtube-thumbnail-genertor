@@ -65,7 +65,8 @@ public class ThumbnailController {
             @RequestParam(value = "style", required = false) String style,
             @RequestParam(value = "color", required = false) String color,
             @RequestParam(value = "outline", required = false) String outline,
-            @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop
+            @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop,
+            @RequestParam(value = "vignette", required = false, defaultValue = "false") boolean vignette
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = withStyle(ThumbnailOptions.defaults()
@@ -73,7 +74,8 @@ public class ThumbnailController {
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
                 .withLogo(readLogo(logo))
-                .withPop(pop), TitleStyle.resolve(style, color, outline), placement);
+                .withPop(pop)
+                .withVignette(vignette), TitleStyle.resolve(style, color, outline), placement);
         if (enhancePrompt) {
             title = promptEnhancerService.enhance(title);
         }
@@ -90,14 +92,16 @@ public class ThumbnailController {
             @RequestParam(value = "fit", required = false) String fit,
             @RequestParam(value = "placement", required = false) String placement,
             @RequestParam(value = "logo", required = false) MultipartFile logo,
-            @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop
+            @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop,
+            @RequestParam(value = "vignette", required = false, defaultValue = "false") boolean vignette
     ) throws IOException {
         requireNonEmptyUpload(file);
         ThumbnailOptions options = ThumbnailOptions.defaults()
                 .withFormat(ThumbnailFormat.parse(format))
                 .withFit(FitMode.parse(fit))
                 .withLogo(readLogo(logo))
-                .withPop(pop);
+                .withPop(pop)
+                .withVignette(vignette);
         String placementOverride = TextPlacement.resolvePlacement(placement);
         byte[] imageBytes = file.getBytes();
         AIAssistantService.ThumbnailStyle aiStyle = aiAssistantService.suggestThumbnailStyle(topic, imageBytes);
@@ -156,7 +160,8 @@ public class ThumbnailController {
             @RequestParam(value = "style", required = false) String style,
             @RequestParam(value = "color", required = false) String color,
             @RequestParam(value = "outline", required = false) String outline,
-            @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop
+            @RequestParam(value = "pop", required = false, defaultValue = "false") boolean pop,
+            @RequestParam(value = "vignette", required = false, defaultValue = "false") boolean vignette
     ) throws IOException {
         requireNonEmptyUpload(file);
         boolean stylesSent = styles != null && !styles.isBlank();
@@ -175,7 +180,8 @@ public class ThumbnailController {
                 .withCta(ThumbnailTextRenderer.resolveCta(cta))
                 .withFit(FitMode.parse(fit))
                 .withLogo(readLogo(logo))
-                .withPop(pop);
+                .withPop(pop)
+                .withVignette(vignette);
         List<String> titles = new ArrayList<>();
         List<ThumbnailOptions> variantOptions = new ArrayList<>();
         List<String> presetIds = new ArrayList<>();

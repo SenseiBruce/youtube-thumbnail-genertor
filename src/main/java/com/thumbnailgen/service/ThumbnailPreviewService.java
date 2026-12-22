@@ -14,6 +14,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -67,6 +68,10 @@ public class ThumbnailPreviewService {
     static final int CAPTION_HEIGHT = 76;
     /** Most lines a video title takes under a thumbnail before it is cut with an ellipsis. */
     static final int MAX_CAPTION_TITLE_LINES = 2;
+    /** Fewest thumbnails a comparison makes sense with. */
+    public static final int MIN_COMPARE = 2;
+    /** Most thumbnails compared at once: YouTube's Test & Compare takes up to three. */
+    public static final int MAX_COMPARE = 3;
 
     public byte[] renderPreview(byte[] thumbnailBytes, PreviewTheme theme) throws IOException {
         return renderPreview(thumbnailBytes, theme, VideoLength.DEFAULT);
@@ -97,6 +102,94 @@ public class ThumbnailPreviewService {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(sheet, "png", out);
         return out.toByteArray();
+    }
+
+    /**
+     * Renders 2 or 3 candidate thumbnails side by side, labelled A, B and C in the order given, each at
+     * every feed size, so they can be compared the way viewers will see them. The badge and caption
+     * are the same under every candidate, as they would be for one video.
+     */
+    public byte[] renderComparison(List<byte[]> thumbnailBytes, PreviewTheme theme, String badgeText,
+            FeedCaption caption) throws IOException {
+        if (thumbnailBytes == null || thumbnailBytes.size() < MIN_COMPARE || thumbnailBytes.size() > MAX_COMPARE) {
+            throw new IllegalArgumentException(
+                    "send " + MIN_COMPARE + " to " + MAX_COMPARE + " thumbnails to compare as files");
+        }
+        List<BufferedImage> thumbnails = new ArrayList<>();
+        for (int i = 0; i < thumbnailBytes.size(); i++) {
+            byte[] bytes = thumbnailBytes.get(i);
+            String which = "Thumbnail " + candidateLetter(i);
+            if (bytes == null || bytes.length == 0) {
+                throw new IllegalArgumentException(which + " must not be empty");
+            }
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+            if (image == null) {
+                throw new IllegalArgumentException(which + " must be a readable image");
+            }
+            thumbnails.add(image);
+        }
+        BufferedImage sheet = renderComparisonSheet(thumbnails, theme, badgeText, caption);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(sheet, "png", out);
+        return out.toByteArray();
+    }
+
+    /** A, B, C: how the candidate at {@code index} is labelled on a comparison sheet. */
+    static String candidateLetter(int index) {
+        return String.valueOf((char) ('A' + index));
+    }
+
+    /** Width of a comparison sheet: one column, as wide as the largest size, per candidate. */
+    static int comparisonWidth(int candidates) {
+        return PADDING + candidates * (SIZES.get(0).getWidth() + PADDING);
+    }
+
+    /** Height of a comparison sheet: one row per size, each with its caption room and label. */
+    static int comparisonHeight(FeedCaption caption) {
+        return comparisonRowTop(SIZES.size(), caption);
+    }
+
+    /** Left edge of a candidate's column on a comparison sheet. */
+    static int comparisonX(int candidate) {
+        return PADDING + candidate * (SIZES.get(0).getWidth() + PADDING);
+    }
+
+    /** Top edge of the row for {@code SIZES.get(row)} on a comparison sheet; rows are a padding apart. */
+    static int comparisonRowTop(int row, FeedCaption caption) {
+        int y = PADDING;
+        for (int i = 0; i < row; i++) {
+            y += SIZES.get(i).getHeight() + captionHeight(caption) + LABEL_HEIGHT + PADDING;
+        }
+        return y;
+    }
+
+    static BufferedImage renderComparisonSheet(
+            List<BufferedImage> thumbnails, PreviewTheme theme, String badgeText, FeedCaption caption) {
+        BufferedImage sheet = new BufferedImage(
+                comparisonWidth(thumbnails.size()), comparisonHeight(caption), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = sheet.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setColor(theme.getBackground());
+            g.fillRect(0, 0, sheet.getWidth(), sheet.getHeight());
+            for (int row = 0; row < SIZES.size(); row++) {
+                PreviewSize size = SIZES.get(row);
+                int y = comparisonRowTop(row, caption);
+                for (int c = 0; c < thumbnails.size(); c++) {
+                    int x = comparisonX(c);
+                    drawPreview(g, thumbnails.get(c), size, x, y, badgeText);
+                    if (!caption.isEmpty()) {
+                        drawCaption(g, caption, theme, size, x, y + size.getHeight() + CAPTION_GAP);
+                    }
+                    drawLabel(g, candidateLetter(c) + ": " + size.getLabel(), theme, x,
+                            y + size.getHeight() + captionHeight(caption));
+                }
+            }
+        } finally {
+            g.dispose();
+        }
+        return sheet;
     }
 
     static int sheetWidth() {

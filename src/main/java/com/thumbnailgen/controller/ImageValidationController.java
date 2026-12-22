@@ -35,6 +35,8 @@ public class ImageValidationController {
                 check.getHeight(),
                 check.getAspectRatio(),
                 check.getFileSizeBytes(),
+                check.getBrightness(),
+                check.getContrast(),
                 check.isOk(),
                 check.getWarnings()));
     }
