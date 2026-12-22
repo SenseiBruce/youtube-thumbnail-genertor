@@ -119,6 +119,7 @@ make docker-up
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
 | `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`) |
 | `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line, or `title` with `styles` to try one title in 2–5 looks; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`) |
+| `POST` | `/api/thumbnail/batch` | ZIP with one thumbnail per row of a CSV of titles, up to 25, on the same photo (`file`, `csv`; optional `format`, `cta`, `fit`, `placement`, `logo`, `style`, `color`, `outline`, `pop`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
@@ -196,6 +197,27 @@ Phone shots and screen recordings often look flat next to other thumbnails in a 
 ```bash
 curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F pop=true \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### A whole series from a CSV
+
+`POST /api/thumbnail/batch` makes the thumbnails for a series in one go: send one photo as `file` and a CSV of titles as `csv` (export it from a spreadsheet), and you get back a ZIP with one thumbnail per row, all in the same look, named `01-day-1-in-tokyo.png`, `02-…` and so on, plus `thumbnails.csv` listing which file has which title.
+
+```csv
+title,cta,style
+Day 1 in Tokyo,PART 1,
+Day 2 in Kyoto,PART 2,
+"Day 3: Osaka, finally",PART 3,cinematic-red
+```
+
+- The header row is optional and its columns can come in any order. Without one, the columns are `title`, `cta`, `style`.
+- `cta` and `style` cells are optional. An empty cell uses the batch's own `cta` or `style` (send `cta=` to leave the call-to-action off rows that don't set one).
+- `format`, `fit`, `placement`, `logo`, `color`, `outline` and `pop` work as on `/generate` and apply to every row. Titles can use `*highlighted*` words.
+- Up to 25 rows; titles up to 100 characters. Every row is checked before any image is made, and an error names the CSV line, like `line 3: title is empty`.
+
+```bash
+curl -F file=@photo.jpg -F csv=@titles.csv -F style=bold-yellow \
+  http://localhost:8080/api/thumbnail/batch -o series.zip
 ```
 
 ### Title placement

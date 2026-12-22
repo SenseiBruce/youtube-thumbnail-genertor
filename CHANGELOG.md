@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `POST /api/thumbnail/batch` makes a whole series of thumbnails from a CSV of titles (up to 25, with optional per-row `cta` and `style`) on one photo, zipped with a `thumbnails.csv` list
 - `videoTitle` and `channel` on `POST /api/thumbnail/preview` print the video title (up to two lines) and channel name under each size, the way the feed shows them
 - `color` and `outline` on `POST /api/thumbnail/generate` and `/generate-variants` set the title's own fill and outline colours (hex like `#FFD700`), alone or on top of a `style` preset
 - `styles` on `POST /api/thumbnail/generate-variants` makes one variant per style preset (2–5) with the same title, to A/B test looks; the zip adds `styles.txt`
