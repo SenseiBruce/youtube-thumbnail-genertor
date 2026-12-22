@@ -114,11 +114,11 @@ make docker-up
 | `GET` | `/api/canvas` | Output canvas size (`width`/`height`, 1280×720) |
 | `GET` | `/api/output-format` | Generated image format (`format`, `mediaType`; PNG) |
 | `GET` | `/api/defaults` | Canvas size, PNG output, recommended title max chars |
-| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`, optional `style`, optional `color`, optional `outline`, optional `pop`) |
+| `POST` | `/api/thumbnail/generate` | Basic thumbnail (`file`, `title`, optional `enhancePrompt`, optional `format`: `png` or `jpeg`, optional `cta`, optional `fit`, optional `placement`, optional `style`, optional `color`, optional `outline`, optional `pop`, optional `vignette`) |
 | `POST` | `/api/thumbnail/validate-title` | Advisory title length check (`title`, max 100 chars) |
 | `POST` | `/api/thumbnail/enhance-prompt` | Preview hook-enhanced title (`title`) without generating an image |
-| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`) |
-| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line, or `title` with `styles` to try one title in 2–5 looks; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`) |
+| `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`, optional `vignette`) |
+| `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line, or `title` with `styles` to try one title in 2–5 looks; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`, `vignette`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check plus brightness and contrast (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
@@ -217,6 +217,15 @@ Phone shots and screen recordings often look flat next to other thumbnails in a 
 
 ```bash
 curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F pop=true \
+  http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### Darken the edges
+
+Add `vignette=true` to `/generate`, `/ai-generate` or `/generate-variants` to darken the photo gradually towards its edges and corners, a look many creators use to pull the eye to the face or object in the middle and make a bright title stand out. The middle of the photo is left exactly as it was and colours keep their hue; the corners lose up to 60% of their brightness. It is applied after `pop`, before the title, CTA and logo are drawn, so those keep their own colours. It is off by default.
+
+```bash
+curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F vignette=true \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
 ```
 

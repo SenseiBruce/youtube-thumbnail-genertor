@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `vignette=true` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` darkens the photo towards its edges so the subject and title stand out
 - `POST /api/thumbnail/compare` puts 2–3 finished thumbnails side by side at the three feed sizes, labelled A, B and C, to pick one before uploading or testing
 - `POST /api/thumbnail/validate-image` reports `brightness` and `contrast` and warns when a thumbnail is very dark, very bright or flat, so it would get lost in the feed
 - `videoTitle` and `channel` on `POST /api/thumbnail/preview` print the video title (up to two lines) and channel name under each size, the way the feed shows them

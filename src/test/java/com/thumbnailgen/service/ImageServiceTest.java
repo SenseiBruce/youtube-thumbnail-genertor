@@ -67,6 +67,26 @@ class ImageServiceTest {
     }
 
     @Test
+    void generateThumbnail_withVignette_darkensTheCornersOnly() throws IOException {
+        byte[] photo = solidColorPng(640, 360, new Color(150, 110, 90));
+        ThumbnailOptions base = ThumbnailOptions.defaults().withCta(null).withPlacement("top");
+
+        BufferedImage plain = ImageIO.read(new ByteArrayInputStream(imageService.generateThumbnail(
+                photo, "HI", base)));
+        BufferedImage vignetted = ImageIO.read(new ByteArrayInputStream(imageService.generateThumbnail(
+                photo, "HI", base.withVignette(true))));
+
+        Color plainCorner = new Color(plain.getRGB(5, 715));
+        Color vignettedCorner = new Color(vignetted.getRGB(5, 715));
+        assertTrue(vignettedCorner.getRed() < plainCorner.getRed() - 40,
+                "expected a darker corner with vignette: " + plainCorner + " vs " + vignettedCorner);
+        Color plainMiddle = new Color(plain.getRGB(640, 450));
+        Color vignettedMiddle = new Color(vignetted.getRGB(640, 450));
+        assertTrue(Math.abs(plainMiddle.getRed() - vignettedMiddle.getRed()) <= 3,
+                "middle should stay as it was: " + plainMiddle + " vs " + vignettedMiddle);
+    }
+
+    @Test
     void generateAIThumbnail_withPop_returnsYoutubeSizedPng() throws IOException {
         byte[] photo = solidColorPng(320, 180, Color.BLUE);
         AIAssistantService.ThumbnailStyle style = new AIAssistantService.ThumbnailStyle(
