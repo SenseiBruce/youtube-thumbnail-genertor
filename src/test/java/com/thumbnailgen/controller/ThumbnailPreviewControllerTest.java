@@ -11,7 +11,10 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -110,5 +113,52 @@ class ThumbnailPreviewControllerTest {
     void preview_missingFileIsBadRequest() throws Exception {
         mockMvc.perform(multipart("/api/thumbnail/preview").param("theme", "dark"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void compare_passesFilesInOrderWithOptions() throws Exception {
+        MockMultipartFile a = new MockMultipartFile("files", "a.png", MediaType.IMAGE_PNG_VALUE, new byte[]{1});
+        MockMultipartFile b = new MockMultipartFile("files", "b.png", MediaType.IMAGE_PNG_VALUE, new byte[]{2});
+        MockMultipartFile c = new MockMultipartFile("files", "c.png", MediaType.IMAGE_PNG_VALUE, new byte[]{3});
+        when(previewService.renderComparison(
+                argThat((List<byte[]> l) -> l.size() == 3 && l.get(0)[0] == 1 && l.get(1)[0] == 2 && l.get(2)[0] == 3),
+                eq(PreviewTheme.LIGHT), eq("8:15"), eq(new FeedCaption("I quit my job", "My Channel"))))
+                .thenReturn(new byte[]{6, 6});
+
+        mockMvc.perform(multipart("/api/thumbnail/compare").file(a).file(b).file(c)
+                        .param("theme", "light")
+                        .param("duration", "8:15")
+                        .param("videoTitle", "I quit my job")
+                        .param("channel", "My Channel"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(header().string("Content-Disposition", "inline; filename=\"thumbnail-compare.png\""))
+                .andExpect(content().bytes(new byte[]{6, 6}));
+    }
+
+    @Test
+    void compare_oneFileIsBadRequest() throws Exception {
+        MockMultipartFile a = new MockMultipartFile("files", "a.png", MediaType.IMAGE_PNG_VALUE, new byte[]{1});
+
+        mockMvc.perform(multipart("/api/thumbnail/compare").file(a))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("send 2 to 3 thumbnails to compare as files"));
+        verifyNoInteractions(previewService);
+    }
+
+    @Test
+    void compare_fourFilesIsBadRequest() throws Exception {
+        MockMultipartFile a = new MockMultipartFile("files", "a.png", MediaType.IMAGE_PNG_VALUE, new byte[]{1});
+
+        mockMvc.perform(multipart("/api/thumbnail/compare").file(a).file(a).file(a).file(a))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(previewService);
+    }
+
+    @Test
+    void compare_missingFilesIsBadRequest() throws Exception {
+        mockMvc.perform(multipart("/api/thumbnail/compare").param("theme", "dark"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(previewService);
     }
 }
