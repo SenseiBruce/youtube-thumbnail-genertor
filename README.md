@@ -123,6 +123,7 @@ make docker-up
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check plus brightness and contrast (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
+| `POST` | `/api/thumbnail/compare` | PNG putting 2–3 finished thumbnails side by side at the three feed sizes (`files`, same options as `/preview`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
 
@@ -161,6 +162,15 @@ A thumbnail is never seen alone: in the feed the video title sits right under it
 ```bash
 curl -F file=@thumbnail.png -F videoTitle="I tried every budget phone for a month" -F channel="My Channel" \
   http://localhost:8080/api/thumbnail/preview -o preview.png
+```
+
+### Compare thumbnails side by side
+
+Torn between two or three designs? Send them all to `POST /api/thumbnail/compare` as `files` (2–3, the most YouTube's Test & Compare takes) and you get one PNG with them next to each other, labelled `A`, `B` and `C` in the order you sent them, each at the same three feed sizes as the preview. At the small size it's usually obvious which title is still readable and which face still reads. `theme`, `duration`, `videoTitle` and `channel` work as on `/preview` and apply to every candidate, since they'd all be thumbnails for the same video.
+
+```bash
+curl -F files=@a.png -F files=@b.png -F files=@c.png -F videoTitle="I tried every budget phone for a month" \
+  http://localhost:8080/api/thumbnail/compare -o compare.png
 ```
 
 ### Ready to upload
