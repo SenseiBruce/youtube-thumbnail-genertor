@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file.
 
 ### Added
 - Automatic title placement on `POST /api/thumbnail/generate` and `/generate-variants` keeps the title and call-to-action off the person's face in the photo (found from skin tones on the server, no API key)
+- `POST /api/thumbnail/social-pack` turns a finished thumbnail into a ZIP of four JPEGs for sharing: YouTube 1280×720, square 1080×1080, 4:5 portrait 1080×1350 and 9:16 vertical 1080×1920
+- `POST /api/thumbnail/overlay-check` marks where YouTube covers a thumbnail (video-length badge, hover buttons, progress bar) so nothing important hides under them
+- `POST /api/thumbnail/suggest-colors` reads a photo's main colours and suggests three title colours with outlines that stand out against it, ready to send as `color` and `outline`
+- `vignette=true` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` darkens the photo towards its edges so the subject and title stand out
+- `POST /api/thumbnail/compare` puts 2–3 finished thumbnails side by side at the three feed sizes, labelled A, B and C, to pick one before uploading or testing
+- `POST /api/thumbnail/validate-image` reports `brightness` and `contrast` and warns when a thumbnail is very dark, very bright or flat, so it would get lost in the feed
 - `videoTitle` and `channel` on `POST /api/thumbnail/preview` print the video title (up to two lines) and channel name under each size, the way the feed shows them
 - `color` and `outline` on `POST /api/thumbnail/generate` and `/generate-variants` set the title's own fill and outline colours (hex like `#FFD700`), alone or on top of a `style` preset
 - `styles` on `POST /api/thumbnail/generate-variants` makes one variant per style preset (2–5) with the same title, to A/B test looks; the zip adds `styles.txt`
