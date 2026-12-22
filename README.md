@@ -122,6 +122,7 @@ make docker-up
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
+| `POST` | `/api/thumbnail/overlay-check` | The thumbnail at 1280×720 with the spots YouTube covers marked: video-length badge, hover buttons, progress bar (`file`, optional `duration`, optional `fit`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
@@ -157,6 +158,16 @@ Made your thumbnail somewhere else, like Canva or Photoshop, and YouTube says it
 
 ```bash
 curl -F file=@my-design.png http://localhost:8080/api/thumbnail/youtube-ready -o thumbnail.jpg
+```
+
+### What YouTube covers
+
+YouTube draws over every thumbnail in the feed: the video-length badge in the bottom-right corner, the Watch later and Add to queue buttons in the top-right corner when someone hovers, and a red progress bar along the bottom once they've watched part of the video. A face, a number or the end of your title under any of them gets hidden.
+
+Send a finished thumbnail to `POST /api/thumbnail/overlay-check` and you get it back at 1280×720 with each of those drawn where YouTube puts it, at the size it has in the feed scaled up to your thumbnail, shaded red and named. Pass your video's length as `duration`, like `duration=1:02:03`, to see the badge at its real width; the default is `12:34`. A thumbnail that isn't 1280×720 is fitted first with `fit` (see [Fitting your image](#fitting-your-image), `crop` by default).
+
+```bash
+curl -F file=@thumbnail.png -F duration=1:02:03 http://localhost:8080/api/thumbnail/overlay-check -o overlay-check.png
 ```
 
 ### Call-to-action text
