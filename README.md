@@ -120,7 +120,7 @@ make docker-up
 | `POST` | `/api/thumbnail/ai-generate` | AI title/colors + HF placement (`file`, `topic`, optional `format`: `png` or `jpeg`, optional `fit`, optional `placement`, optional `pop`) |
 | `POST` | `/api/thumbnail/generate-variants` | ZIP of 2–5 variants (`file`, plus `title` for AI title hooks with optional `count`, or `titles` with your own, one per line, or `title` with `styles` to try one title in 2–5 looks; optional `format`: `png` or `jpeg`, optional `cta`, `fit`, `placement`, `style`, `color`, `outline`, `pop`) |
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
-| `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
+| `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check plus brightness and contrast (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
 | `GET` | `/actuator/health` | Health probe |
@@ -138,7 +138,19 @@ Thumbnails come back as PNG by default. Pass `format=jpeg` (or `jpg`) to `/gener
 
 ### Checking an image before upload
 
-`POST /api/thumbnail/validate-image` reports `width`, `height`, `aspectRatio` and `fileSizeBytes`, with a warning for each thing YouTube would object to: smaller than 1280×720, not 16:9, or a file over YouTube's 2 MB thumbnail limit. `ok` is `true` when there are no warnings. The check is advisory: it never changes the image.
+`POST /api/thumbnail/validate-image` reports `width`, `height`, `aspectRatio` and `fileSizeBytes`, with a warning for each thing YouTube would object to: smaller than 1280×720, not 16:9, or a file over YouTube's 2 MB thumbnail limit. It also reports `brightness` (the image's average brightness, 0 for black to 255 for white) and `contrast` (how far its light and dark areas spread from that average), and warns when a thumbnail is likely to get lost in the feed:
+
+- very dark (`brightness` under 60): it looks muddy at small sizes
+- very bright (`brightness` over 215): it fades into YouTube's white light-theme page
+- flat (`contrast` under 32): it looks dull next to punchier thumbnails; make it with `pop=true` or add contrast
+
+`ok` is `true` when there are no warnings. The check is advisory: it never changes the image.
+
+```bash
+curl -F file=@thumbnail.png http://localhost:8080/api/thumbnail/validate-image
+# {"width":1280,"height":720,"aspectRatio":1.777...,"fileSizeBytes":845210,"brightness":38,"contrast":24,"ok":false,
+#  "warnings":["Image is very dark (brightness 38 of 255); ...","Image looks flat (contrast 24); ..."]}
+```
 
 ### Small-size preview
 
