@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `POST /api/thumbnail/blur` blurs or pixelates up to 5 areas of an image (`regions` as `x,y,w,h`), to hide an email, a phone number, a number plate or a face before posting
 - `POST /api/thumbnail/split` makes a before/after or versus thumbnail from two photos side by side, with a diagonal or straight divider, optional labels at the top of each side and an optional VS badge
 - `POST /api/thumbnail/batch` makes a whole series of thumbnails from a CSV of titles (up to 25, with optional per-row `cta` and `style`) on one photo, zipped with a `thumbnails.csv` list
 - `POST /api/thumbnail/stickers` adds a corner badge (`NEW`, `PART 2`), an arrow pointing at a spot and/or a ring around it to any thumbnail
