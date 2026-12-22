@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `POST /api/thumbnail/social-pack` turns a finished thumbnail into a ZIP of four JPEGs for sharing: YouTube 1280×720, square 1080×1080, 4:5 portrait 1080×1350 and 9:16 vertical 1080×1920
 - `POST /api/thumbnail/overlay-check` marks where YouTube covers a thumbnail (video-length badge, hover buttons, progress bar) so nothing important hides under them
 - `POST /api/thumbnail/suggest-colors` reads a photo's main colours and suggests three title colours with outlines that stand out against it, ready to send as `color` and `outline`
 - `vignette=true` on `POST /api/thumbnail/generate`, `/ai-generate` and `/generate-variants` darkens the photo towards its edges so the subject and title stand out
