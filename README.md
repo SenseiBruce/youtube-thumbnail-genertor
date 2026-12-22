@@ -123,6 +123,7 @@ make docker-up
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
+| `POST` | `/api/thumbnail/stickers` | Adds a corner badge, an arrow and/or a ring to any thumbnail (`file`, at least one of `badge`, `arrow`, `circle`; optional `badgeCorner`, `badgeColor`, `color`, `format`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
 
@@ -196,6 +197,23 @@ Phone shots and screen recordings often look flat next to other thumbnails in a 
 ```bash
 curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F pop=true \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### Stickers: badge, arrow and ring
+
+`POST /api/thumbnail/stickers` adds the things creators usually add by hand in an editor to any finished thumbnail (one made here or anywhere else), at its own size:
+
+| Field | What it draws |
+|-------|---------------|
+| `badge` | A rounded label like `NEW`, `PART 2` or `EP 12` (up to 12 characters) in a corner. `badgeCorner` is `top-left` (default), `top-right` or `bottom-left`; bottom-right is refused because YouTube puts the video length there. `badgeColor` sets the fill (hex, red by default); the text turns black on a light fill. |
+| `arrow` | A thick arrow whose tip touches the spot `x,y`, coming in from the middle of the image. |
+| `circle` | A ring around `x,y` with radius `r`, sent as `x,y,r`. |
+
+`x`, `y` and `r` are in the uploaded image's own pixels (for a 1280×720 thumbnail, `640,360` is the middle). `color` sets the arrow and ring colour (hex, red by default). Every sticker gets a white edge and a soft shadow so it stands out on any photo. Send at least one of `badge`, `arrow` or `circle`; you can send all three. The result is a PNG, or a JPEG under 2 MB with `format=jpeg`.
+
+```bash
+curl -F file=@thumbnail.png -F badge="PART 2" -F arrow=820,330 -F circle=950,350,120 \
+  http://localhost:8080/api/thumbnail/stickers -o with-stickers.png
 ```
 
 ### Title placement
