@@ -65,7 +65,8 @@ public class ImageService {
 
     private BufferedImage prepareBackground(BufferedImage src, ThumbnailOptions options) {
         BufferedImage enhanced = imageEnhancer.enhance(src, options.fit());
-        return options.pop() ? ColorPop.apply(enhanced) : enhanced;
+        BufferedImage popped = options.pop() ? ColorPop.apply(enhanced) : enhanced;
+        return options.vignette() ? Vignette.apply(popped) : popped;
     }
 
     private static BufferedImage withLogo(BufferedImage beforeText, BufferedImage withText, ThumbnailOptions options) {

@@ -11,7 +11,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Advisory YouTube thumbnail check: 1280x720, 16:9 and a file under YouTube's 2 MB upload limit.
+ * Advisory YouTube thumbnail check: 1280x720, 16:9, a file under YouTube's 2 MB upload limit, and
+ * whether the image is so dark, so bright or so flat that it will get lost in the feed.
  */
 @Service
 public class ImageDimensionValidator {
@@ -46,8 +47,30 @@ public class ImageDimensionValidator {
                     "File is %.1f MB; YouTube rejects thumbnails over 2 MB, so save it as a JPEG",
                     imageBytes.length / (1024.0 * 1024.0)));
         }
+        ImageTone tone = ImageTone.measure(image);
+        warnings.addAll(toneWarnings(tone));
         boolean ok = warnings.isEmpty();
-        return new ImageCheck(width, height, aspect, imageBytes.length, ok, warnings);
+        return new ImageCheck(width, height, aspect, imageBytes.length, tone.brightness(), tone.contrast(), ok,
+                warnings);
+    }
+
+    static List<String> toneWarnings(ImageTone tone) {
+        List<String> warnings = new ArrayList<>();
+        if (tone.isDark()) {
+            warnings.add(String.format(Locale.ROOT,
+                    "Image is very dark (brightness %d of 255); it will look muddy at small sizes, so brighten it",
+                    tone.brightness()));
+        } else if (tone.isBright()) {
+            warnings.add(String.format(Locale.ROOT,
+                    "Image is very bright (brightness %d of 255); it will fade into YouTube's white light theme",
+                    tone.brightness()));
+        }
+        if (tone.isFlat()) {
+            warnings.add(String.format(Locale.ROOT,
+                    "Image looks flat (contrast %d); add contrast, or make it with pop=true, so it stands out",
+                    tone.contrast()));
+        }
+        return warnings;
     }
 
     public static final class ImageCheck {
@@ -55,15 +78,20 @@ public class ImageDimensionValidator {
         private final int height;
         private final double aspectRatio;
         private final long fileSizeBytes;
+        private final int brightness;
+        private final int contrast;
         private final boolean ok;
         private final List<String> warnings;
 
         public ImageCheck(
-                int width, int height, double aspectRatio, long fileSizeBytes, boolean ok, List<String> warnings) {
+                int width, int height, double aspectRatio, long fileSizeBytes, int brightness, int contrast,
+                boolean ok, List<String> warnings) {
             this.width = width;
             this.height = height;
             this.aspectRatio = aspectRatio;
             this.fileSizeBytes = fileSizeBytes;
+            this.brightness = brightness;
+            this.contrast = contrast;
             this.ok = ok;
             this.warnings = warnings;
         }
@@ -82,6 +110,16 @@ public class ImageDimensionValidator {
 
         public long getFileSizeBytes() {
             return fileSizeBytes;
+        }
+
+        /** Average brightness, 0 (black) to 255 (white). */
+        public int getBrightness() {
+            return brightness;
+        }
+
+        /** Spread of brightness around the average; low means the image looks flat. */
+        public int getContrast() {
+            return contrast;
         }
 
         public boolean isOk() {
