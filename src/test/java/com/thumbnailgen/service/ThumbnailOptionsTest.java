@@ -23,6 +23,19 @@ class ThumbnailOptionsTest {
         assertNull(options.logo());
         assertNull(options.style());
         assertFalse(options.pop());
+        assertFalse(options.vignette());
+    }
+
+    @Test
+    void withVignette_keepsTheOtherFields() {
+        ThumbnailOptions options = ThumbnailOptions.defaults().withPlacement("top").withPop(true).withVignette(true);
+        assertTrue(options.vignette());
+        assertTrue(options.pop());
+        assertEquals("top", options.placement());
+        assertTrue(options.withFormat(ThumbnailFormat.JPEG).withCta(null).withFit(FitMode.PAD)
+                .withPlacement("left").withLogo(null).withStyle(null).withPop(false).vignette());
+        assertFalse(options.withVignette(false).vignette());
+        assertTrue(options.withVignette(false).pop());
     }
 
     @Test
