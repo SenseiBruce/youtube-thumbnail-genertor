@@ -122,6 +122,7 @@ make docker-up
 | `POST` | `/api/thumbnail/ai-style` | Style suggestions only (`topic`) |
 | `POST` | `/api/thumbnail/validate-image` | Advisory size/aspect/file-size check (`file`, 1280×720 / 16:9 / under 2 MB) |
 | `POST` | `/api/thumbnail/preview` | PNG showing a finished thumbnail at three small sizes (`file`, optional `theme`: `dark` or `light`, optional `duration`, optional `videoTitle` and `channel`) |
+| `POST` | `/api/thumbnail/social-pack` | ZIP of one finished thumbnail in four shapes for sharing: YouTube 1280×720, square, 4:5 portrait and 9:16 vertical (`file`) |
 | `POST` | `/api/thumbnail/youtube-ready` | Any finished thumbnail as a 1280×720 JPEG under 2 MB, ready to upload (`file`, optional `fit`) |
 | `GET` | `/actuator/health` | Health probe |
 | `GET` | `/actuator/metrics` | Micrometer metrics |
@@ -249,6 +250,23 @@ Add a `logo` file (PNG with transparency works best) to `POST /api/thumbnail/gen
 ```bash
 curl -F file=@photo.jpg -F title="I QUIT MY JOB" -F logo=@logo.png \
   http://localhost:8080/api/thumbnail/generate -o thumbnail.png
+```
+
+### Share it everywhere
+
+A new video gets shared beyond YouTube: a Community post, Instagram, Shorts, Stories. Send the finished thumbnail to `POST /api/thumbnail/social-pack` and you get `thumbnail-social-pack.zip` with four JPEGs, each under 2 MB:
+
+| File | Size | For |
+|------|------|-----|
+| `youtube-1280x720.jpg` | 1280×720 | YouTube, made the same way as `/youtube-ready` |
+| `square-1080x1080.jpg` | 1080×1080 | Community posts, Instagram |
+| `portrait-1080x1350.jpg` | 1080×1350 | the Instagram feed (4:5) |
+| `vertical-1080x1920.jpg` | 1080×1920 | Shorts, Stories and Reels (9:16) |
+
+Nothing is cut off: on the square, portrait and vertical ones the whole thumbnail sits in the middle, as wide as fits, over a blurred and darkened copy of itself, so the title stays in the picture.
+
+```bash
+curl -F file=@thumbnail.png http://localhost:8080/api/thumbnail/social-pack -o social-pack.zip
 ```
 
 ## CI

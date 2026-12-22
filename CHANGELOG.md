@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `POST /api/thumbnail/social-pack` turns a finished thumbnail into a ZIP of four JPEGs for sharing: YouTube 1280×720, square 1080×1080, 4:5 portrait 1080×1350 and 9:16 vertical 1080×1920
 - `videoTitle` and `channel` on `POST /api/thumbnail/preview` print the video title (up to two lines) and channel name under each size, the way the feed shows them
 - `color` and `outline` on `POST /api/thumbnail/generate` and `/generate-variants` set the title's own fill and outline colours (hex like `#FFD700`), alone or on top of a `style` preset
 - `styles` on `POST /api/thumbnail/generate-variants` makes one variant per style preset (2–5) with the same title, to A/B test looks; the zip adds `styles.txt`
